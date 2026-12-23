@@ -1,0 +1,320 @@
+:root {
+	--track-height: 6px;
+	--thumb-height: 18px;
+	--thumb-width: 18px;
+	--gui-zoom: 150%;
+	--form-control-color: #689ff4;
+	--form-control-disabled: #959495;
+	--big-text-font: "OmegaFlight";
+	--text-font: "Arial";
+}
+@font-face {
+	font-family: OmegaFlight;
+	src: url("OmegaFlight-BWjvx.otf");
+}
+* {
+	margin: 0px;
+	padding: 0px;
+}
+*,
+*:before,
+*:after {
+	box-sizing: border-box;
+}
+.console {
+	z-index: 10;
+	position: fixed;
+	color: white;
+}
+html {
+	background: rgb(25,25,25);
+	overflow: hidden;
+}
+#viewport {
+	width: 100vw;
+	height: 100vh;
+}
+.hide_UI .gui {
+	display: none;
+}
+.gui {
+	position: fixed;
+	top: 2vh;
+	left: 1vw;
+	background: #101216bb;
+	color: #eee;
+	max-height: 94vh;
+	overflow-y: scroll;
+}
+.gui .title {
+	padding: 8px 16px;
+	/*background: #689ff44f;
+	background: #689ff4;*/
+	background: #689ff466;
+	font-size: 16px;
+	font-family: var(--big-text-font);
+	zoom: var(--gui-zoom);
+}
+.gui .section_title {
+	font-family: var(--big-text-font);
+	font-size: 16px;
+}
+.gui .content {
+	padding: 8px 16px;
+}
+.gui .param {
+	margin-bottom: 4px;
+	font-family: var(--text-font);
+	font-size: 12px;
+	zoom: var(--gui-zoom);
+}
+.gui button {
+	padding: 2px 8px;
+	background: #689ff44f;
+	border: 1px solid #67778e;
+	color: #eee;
+	border-radius: 0px;
+	cursor: pointer;
+	font-size: 12px;
+}
+.gui button:hover {
+	filter: brightness(1.3);
+}
+.gui .radio button {
+	background: #2d824242;
+	border-radius: 16px;
+	color: #ccc;
+}
+.gui .radio .selected {
+	background: #68f48b4f;
+	border-radius: 16px;
+
+}
+.gui .flex {
+	display: flex;
+}
+.gui label {
+	padding: 0px 4px;
+	font-size: 12px;
+}
+
+.hide_UI #open_UI {
+	width: 52px;
+	height: 52px;
+	background: green;
+	position: fixed;
+	left: 0px;
+	top: 0px;
+	display: block;
+}
+#open_UI {
+	display: none;
+}
+
+#close_UI {
+	width: 52px;
+	height: 52px;
+	background: red;
+	position: absolute;
+	right: 0px;
+}
+
+.log_scale input[type="range"]::-moz-range-track, .log_scale input[type="range"]::-webkit-slider-runnable-track {
+	background: linear-gradient(to right, #689ff422 0%, #689ff4dd 100%);
+}
+input[type="range"] {
+	appearance: none;
+	background: transparent;
+	width: 15em;
+	cursor: pointer;
+	border-radius: 3px;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+	background: linear-gradient(to right, #689ff422 0%, #689ff466 100%);
+	height: var(--track-height);
+	border-radius: 3px;
+}  
+input[type="range"]::-moz-range-track {
+	background: linear-gradient(to right, #689ff422 0%, #689ff466 100%);
+	height: var(--track-height);
+	border-radius: 3px;
+}
+input[type="range"]::-webkit-slider-thumb {
+	appearance: none;
+	background: #7295cc;
+	border-radius: 50%;
+	width: var(--thumb-width);
+	height: var(--thumb-height);
+	margin-top: calc((var(--track-height) / 2) - (var(--thumb-height) / 2));
+	border: 0px solid #67778e;
+}
+input[type="range"]::-moz-range-thumb {
+	appearance: none;
+	background: #7295cc;
+	border-radius: 0;
+	border-radius: 50%;
+	border: 0px solid #67778e;
+}
+
+
+.form-control {
+	font-family: var(--text-font);
+	font-size: 16px;
+	display: flex;
+	gap: 2px;
+}
+.form-control + .form-control {
+	margin-top: 1em;
+}
+.form-control--disabled {
+	color: var(--form-control-disabled);
+	cursor: not-allowed;
+}
+input[type="checkbox"] {
+	/* Add if not using autoprefixer */
+	-webkit-appearance: none;
+	/* Remove most all native input styles */
+	appearance: none;
+	/* For iOS < 15 */
+	background-color: var(--form-background);
+	/* Not removed via appearance */
+	margin: 0;
+
+	font: inherit;
+	color: currentColor;
+	width: 1.15em;
+	height: 1.15em;
+	border: 0.10em solid #67778e;
+	border-radius: 0.15em;
+	transform: translateY(-0.075em);
+
+	display: grid;
+	place-content: center;
+}
+
+input[type="checkbox"]::before {
+	content: "";
+	width: 0.65em;
+	height: 0.65em;
+	clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+	transform: scale(0);
+	transform-origin: bottom left;
+	transition: 120ms transform ease-in-out;
+	box-shadow: inset 1em 1em var(--form-control-color);
+	/* Windows High Contrast Mode */
+	background-color: CanvasText;
+}
+input[type="checkbox"]:checked::before {
+	transform: scale(1);
+}
+input[type="checkbox"]:focus {
+	outline: 0.15em solid #fff4;
+	outline-offset: 0.2em;
+}
+input[type="checkbox"]:disabled {
+	--form-control-color: var(--form-control-disabled);
+
+	color: var(--form-control-disabled);
+	cursor: not-allowed;
+}
+
+@media screen and (max-width: 1100px) {
+	:root {
+		--gui-zoom: 300%;
+	}
+	#viewport {
+		width: 100vw;
+		height: 60vh;
+	}
+	.hide_UI #viewport {
+		height: 100vh;
+	}
+	.gui {
+		width: 100vw;
+		top: 60vh;
+		left: 0px;
+		height: 40vh;
+		padding-bottom: 200px;
+		border-top: 2px solid #689ff4;
+		box-shadow: 0px 0px 20px -4px black;
+	}
+}
+
+
+
+/* Luna chan GUI */
+.gui {
+	opacity: 0;
+	transition: opacity .8s ease-in-out;
+}
+#loading {
+	background: url("loading.png");
+	background-size: 100%;
+	width: 150px;
+	height: 150px;
+	margin: auto;
+	margin-top: calc(50vh - 75px);
+	color: white;
+	opacity: 1;
+	transition: opacity .4s linear;
+	position: fixed;
+	left: calc(50vw - 75px);
+	z-index: 10;
+}
+#bar {	
+	border: 1px solid #444;
+	border-radius: 4px;
+	width: 300px;
+	height: 6px;
+	margin: auto;
+	position: fixed;
+	top: calc(50vh + 75px);
+	left: calc(50vw - 150px);
+	transition: opacity .4s linear;
+	z-index: 10;
+}
+#bar span {
+	display: block;
+	background: #74a4ff;
+	width: 0%;
+	height: 4px;
+	/*box-shadow: 0px 0px 16px #444, 0px 0px 8px #444;*/
+	/*transition: width 0.3s linear;*/
+	box-shadow: 0px 0px 32px 4px #74a4ff;
+}
+
+@-webkit-keyframes rotating /* Safari and Chrome */ {
+from {
+-webkit-transform: rotate(360deg);
+-o-transform: rotate(360deg);
+transform: rotate(360deg);
+}
+to {
+-webkit-transform: rotate(0deg);
+-o-transform: rotate(0deg);
+transform: rotate(0deg);
+}
+}
+@keyframes rotating {
+from {
+-ms-transform: rotate(360deg);
+-moz-transform: rotate(360deg);
+-webkit-transform: rotate(360deg);
+-o-transform: rotate(360deg);
+transform: rotate(360deg);
+}
+to {
+-ms-transform: rotate(0deg);
+-moz-transform: rotate(0deg);
+-webkit-transform: rotate(0deg);
+-o-transform: rotate(0deg);
+transform: rotate(0deg);
+}
+}
+.rotating {
+-webkit-animation: rotating 2s linear infinite;
+-moz-animation: rotating 2s linear infinite;
+-ms-animation: rotating 2s linear infinite;
+-o-animation: rotating 2s linear infinite;
+animation: rotating 2s linear infinite;
+}

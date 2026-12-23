@@ -1,0 +1,9 @@
+# 
+# Wavefront material file
+
+newmtl body
+Ka 0.2 0.2 0.2
+Kd 0.2 0.3 1
+Ks 1 1 1
+illum 2
+Ns 50
