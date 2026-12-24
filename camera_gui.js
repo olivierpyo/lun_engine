@@ -16,3 +16,5 @@ gui.button("3rd person", "camera.set3rdPersonMode();");
 gui.slider("fov", camera.fov, "camera.fov", 1.0, 100.0, 1);
 gui.slider("near", camera.near, "camera.near", 0.01, 2, 0.001);
 gui.slider("far", camera.far, "camera.far", 10, 200, 1);
+gui.radio("test","one","",true);
+gui.radio("test","two","",false);
