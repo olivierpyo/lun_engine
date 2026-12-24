@@ -3,7 +3,7 @@
 <html>
 <head>
 	<meta charset="utf-8">
-	<title>Lun Engine 1.2</title>
+	<title>Lun Engine 1.3</title>
 	<meta name="author" content="Olivier Pillods">
 	<!--<meta name="viewport" content="width=device-width, initial-scale=1.0">-->
 	<link rel="icon" type="image/x-icon" href="favicon.png">
@@ -227,7 +227,7 @@
 	<div id="follow_mouse" style="width: 84px; height: 84px; background: #fff; box-shadow: #fff 0px 0px 64px 64px; left: 963px; position: fixed; border-radius: 48px; z-index: -10; top: 207px;"></div>
 	<div id="follow_mouse2" style="width: 84px; height: 84px; background: #fff; box-shadow: #fff 0px 0px 64px 64px; left: 963px; position: fixed; border-radius: 48px; z-index: -1; top: 207px; opacity: 0.1;"></div>
 
-	<h1 style="text-align: center; padding: 64px; font-size: 48px;">Lun Engine v1.2</h1>
+	<h1 style="text-align: center; padding: 64px; font-size: 48px;">Lun Engine v1.3</h1>
 	<div style="width: 500px; margin: auto;">
 		<p><strong>Github repository</strong> : <a href="https://github.com/olivierpyo/lun_engine">https://github.com/olivierpyo/lun_engine</a></p>
 		<br>
