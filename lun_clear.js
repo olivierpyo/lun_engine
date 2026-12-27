@@ -5,8 +5,8 @@
 //   Author : olivierpyo (Olivier Pillods)
 //
 //   Description :
-//     A compact and efficient graphic engine, developped for JavaScript,
-//     WebGL 2.0 canvas context and OpenGL ES 3.0 shaders
+//     A compact and efficient graphic engine and abstraction layer, developped for JavaScript,
+//     using WebGL 2.0 canvas context and OpenGL ES 3.0 shaders
 //
 //   Functions
 //     - curv           : Interpolations
@@ -34,28 +34,21 @@
 
 class Camera {
 	constructor() {
-		this.pos = new Float32Array([0, 0, 0]);
-		this.target = new Float32Array([0, 0, 0]);
-		this.up = new Float32Array([0, 1, 0]);
-		this.cam_pos = new Float32Array([0, 0, 0]);
-		this.cam_target = new Float32Array([0, 0, 0]);
-		this.cam_up = new Float32Array([0, 1, 0]);
-		this.distance = 1.5;
-		this.cam_distance = 1.5;
-		this.speed = 0.18; // ratio between prev and new position
-		this.nspeed = 1 - this.speed;
-		this.gyro_x = 90 * DEG_TO_RAD;
+		this.player = new Float32Array([0, 0, 0]); // player position
+		this.rotation = new Float32Array([0, 0, 0, 0]); // camera direction (quat)
+		this.gyro_x = 0;
 		this.gyro_y = 0;
+		this.distance = 1.5;
 		this.fov = 70;
-		this.cam_fov = this.fov;
+		this.displayed_player = this.player;
+		this.displayed_rotation = this.rotation;
+		this.displayed_distance = this.distance;
+		this.displayed_fov = this.fov;
 		this.aspect = 16.0/9.0;
 		this.near = 0.01;
 		this.far = 200.0;
-		this.first_person = false;
-		this.player_x = 0;
-		this.player_y = 0;
-		this.player_z = 0;
-		this.player_speed = 0.02;
+		this.is_first_person = false;
+		this.is_free_gyro = false;
 		this.mouse_down = false;
 		this.mouse_lock = false;
 		this.mouse_x = 0;
@@ -68,97 +61,89 @@ class Camera {
 		this.key_space = false;
 		this.key_shift = false;
 		this.key_lalt = false;
+		this.animation_speed = 30.0;
+
+		// out variables
+		this.camera_matrix = m4.identity();
+		this.view_matrix = m4.identity();
+		this.proj_matrix = m4.identity();
+		this.position = new Float32Array([0, 0, 0]);
+		this.target = new Float32Array([0, 0, 0]);
 	}	
-	moveInstantly(x, y, z) {
-		this.move(x, y, z);
-		for(var i = 0; i < 3; i++) { this.cam_target[i] = this.target[i]; this.cam_pos[i] = this.pos[i]; }
+	move(v) {
+		v3.copy(this.player, v);
 	}
-	move(x, y, z) {
-		this.player_x = x;
-		this.player_y = y;
-		this.player_z = z;
-		if(this.first_person) {
-			this.pos[0] = x;
-			this.pos[1] = y;
-			this.pos[2] = z;
-		}
-		else {
-			this.target[0] = x;
-			this.target[1] = y;
-			this.target[2] = z;
-		}
-		this.refreshPosition();
+	moveInstantly(v) {
+		this.move(v);
+		v3.copy(this.displayed_player, v);
 	}
 	setGyroscope(gyro_x, gyro_y) {
 		this.gyro_x = gyro_x * DEG_TO_RAD;
 		this.gyro_y = gyro_y * DEG_TO_RAD;
-		this.refreshPosition();
 	}
-	setDistance(distance) { this.distance = distance; this.cam_distance = distance; }
-	set1stPersonMode() { this.first_person = true; }
-	set3rdPersonMode() { this.first_person = false; }
-	update_() {
-		var gx_90 = (this.gyro_x + 90 * DEG_TO_RAD);
-		var gx = this.gyro_x;
-		var ps = this.player_speed;
+	set1stPersonMode() { this.is_first_person = true; }
+	set3rdPersonMode() { this.is_first_person = false; }
+	setFreeGyroMode() { this.is_free_gyro = true; }
+	setYGyroMode() { this.is_free_gyro = false; }
+	update(time)
+	{
+		var ps = 0.2;
 		if(this.key_shift) { ps *= 6; }
-		if(this.key_W) {
-			this.player_x -= Math.cos(gx) * ps;
-			this.player_z -= Math.sin(gx) * ps;
-		}
-		if(this.key_S) {
-			this.player_x += Math.cos(gx) * ps;
-			this.player_z += Math.sin(gx) * ps;
-		}
-		if(this.key_A) {
-			this.player_x += Math.cos(gx_90) * ps;
-			this.player_z += Math.sin(gx_90) * ps;
-		}
-		if(this.key_D) {
-			this.player_x -= Math.cos(gx_90) * ps;
-			this.player_z -= Math.sin(gx_90) * ps;
-		}
-		if(this.key_space) { this.player_y += ps; }
-		if(this.key_lalt) { this.player_y -= ps; }
 
-		this.move(this.player_x, this.player_y, this.player_z);
-		for(var i = 0; i < 3; i++) {
-			this.cam_target[i] = this.cam_target[i] * this.nspeed + this.target[i] * this.speed;
-			this.cam_pos[i] = this.cam_pos[i] * this.nspeed + this.pos[i] * this.speed;
-			this.cam_up[i] = this.cam_up[i] * this.nspeed + this.up[i] * this.speed;
+		if (this.is_free_gyro)
+		{
+
 		}
-		if(this.key_C) {
-			this.cam_fov = this.cam_fov * this.nspeed + (this.fov / 4.0) * this.speed;
+		else 
+		{
+			var gx_90 = (this.gyro_x + 90 * DEG_TO_RAD);
+			var gx = this.gyro_x;
+
+			// --- Compute keyboard interaction ---
+			if (this.key_W)
+			{
+				this.player[0] -= Math.cos(gx) * ps;
+				this.player[2] -= Math.sin(gx) * ps;
+			}
+			if (this.key_S)
+			{
+				this.player[0] += Math.cos(gx) * ps;
+				this.player[2] += Math.sin(gx) * ps;
+			}
+			if (this.key_A)
+			{
+				this.player[0] += Math.cos(gx_90) * ps;
+				this.player[2] += Math.sin(gx_90) * ps;
+			}
+			if (this.key_D)
+			{
+				this.player[0] -= Math.cos(gx_90) * ps;
+				this.player[2] -= Math.sin(gx_90) * ps;
+			}
+			if (this.key_space) { this.player[1] += ps; }
+			if (this.key_lalt) { this.player[1] -= ps; }
 		}
-		else {
-			this.cam_fov = this.cam_fov * this.nspeed + this.fov * this.speed;
-		}
-	}
-	update(out_view, out_proj, out_position) {
-		this.update_();
-		this.getViewMatrix(out_view);
-		this.getProjMatrix(out_proj);
-		this.getPosition(out_position);
-	}
-	refreshPosition() {
-		if(this.first_person) {
-			this.target[0] = -Math.cos(this.gyro_x) * Math.cos(this.gyro_y) * this.cam_distance + this.pos[0];
-			this.target[1] = Math.sin(this.gyro_y) * this.cam_distance + this.pos[1];
-			this.target[2] = -Math.sin(this.gyro_x) * Math.cos(this.gyro_y) * this.cam_distance + this.pos[2];
-		}
-		else {
-			this.pos[0] = Math.cos(this.gyro_x) * Math.cos(this.gyro_y) * this.cam_distance + this.target[0];
-			this.pos[1] = -Math.sin(this.gyro_y) * this.cam_distance + this.target[1];
-			this.pos[2] = Math.sin(this.gyro_x) * Math.cos(this.gyro_y) * this.cam_distance + this.target[2];
-		}
-	}
-	getViewMatrix(out) {
-		var view = m4.inverse(m4.lookAt(this.cam_pos, this.cam_target, this.cam_up));
-		m4.copy(out, view);
-	}
-	getProjMatrix(out) {
-		var proj = m4.perspective(this.cam_fov * DEG_TO_RAD, this.aspect, this.near, this.far);
-		m4.copy(out, proj);
+		
+		// --- Compute animation ---
+		var i = Math.pow(0.5, this.animation_speed * time);
+		this.displayed_player = v3.mix(this.player, this.displayed_player, i);
+		this.displayed_rotation = v4.mix(this.rotation, this.displayed_rotation, i);
+		this.displayed_distance = v1.mix(this.distance, this.displayed_distance, i);
+		this.displayed_fov = v1.mix((this.key_C) ? this.fox / 4 : this.fov, this.displayed_fov, i);
+
+		// --- Compute matrices ---
+		this.target = this.displayed_player;
+		this.position = v3.add(
+			this.displayed_player,
+			v3.multiply_v1([
+				Math.cos(this.gyro_x) * Math.cos(this.gyro_y),
+				-Math.sin(this.gyro_y),
+				Math.sin(this.gyro_x) * Math.cos(this.gyro_y)
+			], this.displayed_distance)
+		);
+		this.camera_matrix = m4.lookAt(this.position, this.target, [0, 1, 0]);
+		this.view_matrix = m4.inverse(this.camera_matrix);
+		this.proj_matrix = m4.perspective(this.displayed_fov * DEG_TO_RAD, this.aspect, this.near, this.far);
 	}
 	keyPress(key_code) {
 		//console.log("key " + key_code + " pressed");
@@ -221,16 +206,6 @@ class Camera {
 		this.cam_distance += dy * this.cam_distance * 0.003;
 		if(this.cam_distance > this.distance * 4.0) { this.cam_distance = this.distance * 4.0; }
 		if(this.cam_distance < this.distance * 0.25) { this.cam_distance = this.distance * 0.25; }
-	}
-	getTarget(out) {
-		out[0] = this.cam_target[0];
-		out[1] = this.cam_target[1];
-		out[2] = this.cam_target[2];
-	}
-	getPosition(out) {
-		out[0] = this.cam_pos[0];
-		out[1] = this.cam_pos[1];
-		out[2] = this.cam_pos[2];
 	}
 }
 
@@ -522,6 +497,7 @@ class GuiTextureManager {
 	}
 }
 
+// TODO : check 0 value and eventual minimum values, the or trick doesn't work for zero's.
 class Mesh {
 	/*
 		vc  : vertex_count
@@ -813,10 +789,10 @@ class Mesh {
 		return new Mesh(vc, pos, nor, tex, tan, bit, ic, ind);
 	}
 	static Sphere(nb_h, nb_v, size) {
+		if(nb_v < 3 || nb_h < 2) { return Mesh.None(); }
 		nb_h = nb_h || 16;
 		nb_v = nb_v || 32;
 		size = size || 1;
-		if(nb_v < 3 || nb_h < 2) { return Mesh.None(); }
 		var radius = size / 2.0;
 		var vertex_count = (nb_h + 1) * (nb_v + 1) - 2;
 		// nb_h +1 because north and south will be "a full turn" not just 1 vertex, for texture purpose.

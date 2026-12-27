@@ -41,6 +41,7 @@ multiply(v,w){return[v[0]*w[0],v[1]*w[1],v[2]*w[2]]},
 multiply_v1(v,w){return[v[0]*w,v[1]*w,v[2]*w]},
 divide(v,w){return[v[0]/w[0],v[1]/w[1],v[2]/w[2]]},
 cross(v,w){return[v[1]*w[2]-v[2]*w[1],v[2]*w[0]-v[0]*w[2],v[0]*w[1]-v[1]*w[0]]},
+dot(v,w){return v[0]*w[0]+v[1]*w[1]+v[2]*w[2]},
 normalize(v){var l=Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);if(l>0.00001){return[v[0]/l,v[1]/l,v[2]/l]}else{return[0, 0, 0]}},
 length(v){return Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])},
 copy(v,w){v[0]=w[0];v[1]=w[1];v[2]=w[2]},
@@ -52,8 +53,114 @@ mix(s,e,i){return[s[0]*(1-i)+(e[0]*i),s[1]*(1-i)+(e[1]*i),s[2]*(1-i)+(e[2]*i),s[
 add(v,w){return[v[0]+w[0],v[1]+w[1],v[2]+w[2],v[3]+w[3]]},
 substract(v,w){return[v[0]-w[0],v[1]-w[1],v[2]-w[2],v[3]-w[3]]},
 multiply(v,w){return[v[0]*w[0],v[1]*w[1],v[2]*w[2],v[3]*w[3]]},
+multiply_v1(v,w){return[v[0]*w,v[1]*w,v[2]*w,v[3]*w]},
 divide(v,w){return[v[0]/w[0],v[1]/w[1],v[2]/w[2],v[3]/w[3]]},
 copy(v,w){v[0]=w[0];v[1]=w[1];v[2]=w[2];v[3]=w[3]},
+},
+
+quat={ // Warning : I choose quaternion to be "scalar-last" : XYZW
+	identity()
+	{
+		return [0, 0, 0, 1];
+	},
+	multiply(v,w) // quat, quat
+	{
+		// standard Hamilton product
+		var c = v3.cross(v, w);
+		return [
+			v[3]*w[0] + w[3]*v[0] + c[0], 
+			v[3]*w[1] + w[3]*v[1] + c[1], 
+			v[3]*w[2] + w[3]*v[2] + c[2],
+			v[3]*w[3] - v3.dot(v, w),
+		];
+	},
+	multiply_v3(q,v) // quat, v3
+	{
+		uv = v3.cross(q, v);
+		uuv = v3.cross(q, uv);
+		return v3.add(v, v3.multiply_v1(v3.add(v3.multiply_v1(uv, q[3]), uuv), 2));
+	},
+	axisRotation(a,v) // radian, v3
+	{
+		var h = a * .5; // half angle
+		var s = Math.sin(h);
+		var w = Math.cos(h);
+		return [v[0] * s, v[1] * s, v[2] * s, w];
+	},
+	inverse(q)
+	{
+		norm_sq = q[0]*q[0]+q[1]*q[1]+q[2]*q[2]+q[3]*q[3];
+		// Prevent division by zero for a zero-quaternion
+		if (norm_sq == 0.0) {
+			return quat.identity();
+		}
+		inv_norm_sq = 1.0 / norm_sq;
+		return [
+			-q[0] * inv_norm_sq,
+			-q[1] * inv_norm_sq,
+			-q[2] * inv_norm_sq,
+			q[3] * inv_norm_sq
+		];
+	},
+	/**
+	 * Normalized Linear Interpolation (NLERP) between two unit quaternions.
+	 * @param s - Start unit quaternion XYZW
+	 * @param e - End unit quaternion XYZW
+	 * @param i - Interpolation factor in [0, 1]
+	 * @returns Interpolated unit quaternion XYZW
+	 */
+	nlerp(s,e,i)
+	{
+		var x2 = e[0], y2 = e[1], z2 = e[2], w2 = e[3];
+
+		// Shortest-path check: flip q2 if in the opposite hemisphere
+		const dot = s[0] * x2 + s[1] * y2 + s[2] * z2 + s[3] * w2;
+		if (dot < 0)
+		{
+			x2 = -x2;
+			y2 = -y2;
+			z2 = -z2;
+			w2 = -w2;
+		}
+
+		// Linearly interpolate components
+		const mi = 1 - i;
+		const x = mi * s[0] + i * x2;
+		const y = mi * s[1] + i * y2;
+		const z = mi * s[2] + i * z2;
+		const w = mi * s[3] + i * w2;
+
+		// Normalize onto the unit hypersphere
+		const l = x * x + y * y + z * z + w * w;
+		if (l < 1e-12) {
+			// Fallback if 's' and 'e' are exact opposites (180° apart with dot == 0)
+			return [s[0], s[1], s[2], s[3]];
+		}
+
+		const il = 1 / Math.sqrt(l);
+		return [x * il, y * il, z * il, w * il];
+	},
+},
+
+spherical={
+	/**
+	 * Converts a quaternion into azimuth and elevation (with Y-up convention for Lun Engine).
+	 * It will perform an intermediate conversion into an unit direction vector [x, y, z].
+	 * @param q - Unit quaternion XYZW
+	 * @returns Angles in radians
+	 */
+	from_quat(q)
+	{
+		// Convert quaternion into unit direction vector (with identity Z positive)
+		// Warning : we need to inverse quaternion because spherical coordinates are camera-matrix based, not view-matrix based
+		var v = quat.multiply_v3(quat.inverse(q), [0, 0, 1]);
+
+		// Retrieve spherical coordinates from unit direction vector
+		return [
+			-Math.atan2(v[0], v[2]), // Azimuth
+			Math.asin(v[1]) // Elevation
+		];
+	},
 },
 
 m3={
@@ -74,6 +181,33 @@ copy(m,n){for(var i=0;i<9;i++)m[i]=n[i]},
 m4={
 identity(){return[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
 from_m3(m){return[m[0],m[1],m[2],0,m[3],m[4],m[5],0,m[6],m[7],m[8],0,0,0,0,1]},
+	/**
+	 * Converts a unit quaternion XYZW into a 4x4 column-major rotation matrix.
+	 * @param q - Unit quaternion XYZW
+	 * @returns 4x4 column-major matrix
+	 */
+	from_quat(q)
+	{
+		const x = q[0];
+		const y = q[1];
+		const z = q[2];
+		const w = q[3];
+		const xx = x * x;
+		const yy = y * y;
+		const zz = z * z;
+		const xy = x * y;
+		const xz = x * z;
+		const yz = y * z;
+		const wx = w * x;
+		const wy = w * y;
+		const wz = w * z;
+		return [
+			1 - 2 * (yy + zz), 2 * (xy + wz), 2 * (xz - wy), 0,
+			2 * (xy - wz), 1 - 2 * (xx + zz), 2 * (yz + wx), 0,
+			2 * (xz + wy), 2 * (yz - wx), 1 - 2 * (xx + yy), 0,
+			0, 0, 0, 1
+		];
+	},
 skybox(m){return[m[0],m[1],m[2],0,m[4],m[5],m[6],0,m[8],m[9],m[10],0,0,0,0,1]},
 translation(x,y,z){return[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]},
 xyzTranslation(v){return[1,0,0,0,0,1,0,0,0,0,1,0,v[0],v[1],v[2],1]},
@@ -98,27 +232,275 @@ array={
 copy(v,w,n){for(var i=0;i<n;i++)v[i]=w[i]},
 };
 
-class Camera{
-constructor(){this.pos=new Float32Array([0,0,0]);this.target=new Float32Array([0,0,0]);this.up=new Float32Array([0,1,0]);this.cam_pos=new Float32Array([0,0,0]);this.cam_target=new Float32Array([0,0,0]);this.cam_up=new Float32Array([0,1,0]);this.distance=1.5;this.cam_distance=1.5;this.speed=0.18;this.nspeed=1-this.speed;this.gyro_x=90*DEG_TO_RAD;this.gyro_y=0;this.fov=70;this.cam_fov=this.fov;this.aspect=16/9;this.near=0.01;this.far=200;this.first_person=false;this.player_x=0;this.player_y=0;this.player_z=0;this.player_speed=0.02;this.mouse_down=false;this.mouse_lock=false;this.mouse_x=0;this.mouse_y=0;this.key_W=false;this.key_S=false;this.key_A=false;this.key_D=false;this.key_C=false;this.key_space=false;this.key_shift=false;this.key_lalt=false}
-moveInstantly(x,y,z){this.move(x,y,z);for(var i=0;i<3;i++){this.cam_target[i]=this.target[i];this.cam_pos[i]=this.pos[i]}}
-move(x,y,z){this.player_x=x;this.player_y=y;this.player_z=z;if(this.first_person){this.pos[0]=x;this.pos[1]=y;this.pos[2]=z}else{this.target[0]=x;this.target[1]=y;this.target[2]=z}this.refreshPosition()}
-setGyroscope(gyro_x,gyro_y){this.gyro_x=gyro_x*DEG_TO_RAD;this.gyro_y=gyro_y*DEG_TO_RAD;this.refreshPosition()}
-setDistance(distance){this.distance=distance;this.cam_distance=distance}
-set1stPersonMode(){this.first_person=true}
-set3rdPersonMode(){this.first_person=false}
-update_(){var gx_90=(this.gyro_x+90*DEG_TO_RAD),gx=this.gyro_x,ps=this.player_speed;if(this.key_shift){ps*=6}if(this.key_W){this.player_x-=Math.cos(gx)*ps;this.player_z-=Math.sin(gx)*ps}if(this.key_S){this.player_x+=Math.cos(gx)*ps;this.player_z+=Math.sin(gx)*ps}if(this.key_A){this.player_x+=Math.cos(gx_90)*ps;this.player_z+=Math.sin(gx_90)*ps}if(this.key_D){this.player_x-=Math.cos(gx_90)*ps;this.player_z-=Math.sin(gx_90)*ps}if(this.key_space){this.player_y+=ps}if(this.key_lalt){this.player_y-=ps}this.move(this.player_x,this.player_y,this.player_z);for(var i=0;i<3;i++){this.cam_target[i]=this.cam_target[i]*this.nspeed+this.target[i]*this.speed;this.cam_pos[i]=this.cam_pos[i]*this.nspeed+this.pos[i]*this.speed;this.cam_up[i]=this.cam_up[i]*this.nspeed+this.up[i]*this.speed}if(this.key_C){this.cam_fov=this.cam_fov*this.nspeed+(this.fov/4)*this.speed}else{this.cam_fov=this.cam_fov*this.nspeed+this.fov*this.speed}}
-update(out_view,out_proj,out_position){this.update_();this.getViewMatrix(out_view);this.getProjMatrix(out_proj);this.getPosition(out_position)}
-refreshPosition(){if(this.first_person){this.target[0]=-Math.cos(this.gyro_x)*Math.cos(this.gyro_y)*this.cam_distance+this.pos[0];this.target[1]=Math.sin(this.gyro_y)*this.cam_distance+this.pos[1];this.target[2]=-Math.sin(this.gyro_x)*Math.cos(this.gyro_y)*this.cam_distance+this.pos[2]}else{this.pos[0]=Math.cos(this.gyro_x)*Math.cos(this.gyro_y)*this.cam_distance+this.target[0];this.pos[1]=-Math.sin(this.gyro_y)*this.cam_distance+this.target[1];this.pos[2]=Math.sin(this.gyro_x)*Math.cos(this.gyro_y)*this.cam_distance+this.target[2]}}
-getViewMatrix(out){var view=m4.inverse(m4.lookAt(this.cam_pos,this.cam_target,this.cam_up));m4.copy(out,view)}
-getProjMatrix(out){var proj=m4.perspective(this.cam_fov*DEG_TO_RAD,this.aspect,this.near,this.far);m4.copy(out,proj)}
-keyPress(key_code){switch(key_code){case"KeyW":this.key_W=true;break;case"KeyS":this.key_S=true;break;case"KeyA":this.key_A=true;break;case"KeyD":this.key_D=true;break;case"KeyC":this.key_C=true;break;case"Space":this.key_space=true;break;case"ControlLeft":this.key_lalt=true;break;case"ShiftLeft":this.key_shift=true;break;case"Tab":if(this.mouse_lock){this.mouse_lock=false}else{this.mouse_lock=true}break;case"F2":document.body.classList.toggle("hide_UI");break;}}
-keyRelease(key_code){switch(key_code){case"KeyW":this.key_W=false;break;case"KeyS":this.key_S=false;break;case"KeyA":this.key_A=false;break;case"KeyD":this.key_D=false;break;case"KeyC":this.key_C=false;break;case"Space":this.key_space=false;break;case"ControlLeft":this.key_lalt=false;break;case"ShiftLeft":this.key_shift=false;break;}}
-mousePress(button,x,y){this.mouse_down=true;this.mouse_x=x;this.mouse_y=y}
-mouseRelease(button,x,y){this.mouse_down=false}
-mouseMove(x,y){if(this.mouse_down||this.mouse_lock){var gyro_speed=0.008;this.gyro_x+=(x-this.mouse_x)*gyro_speed;this.gyro_y+=(this.mouse_y-y)*gyro_speed;if(this.gyro_x>=360*DEG_TO_RAD){this.gyro_x-=360*DEG_TO_RAD}if(this.gyro_x<0*DEG_TO_RAD){this.gyro_x+=360*DEG_TO_RAD}if(this.gyro_y>85*DEG_TO_RAD){this.gyro_y=85*DEG_TO_RAD}if(this.gyro_y<-85*DEG_TO_RAD){this.gyro_y=-85*DEG_TO_RAD}this.mouse_x=x;this.mouse_y=y;}}
-mouseWheel(dx,dy){this.cam_distance+=dy*this.cam_distance*0.003;if(this.cam_distance>this.distance*4){this.cam_distance=this.distance*4}if(this.cam_distance<this.distance*0.25){this.cam_distance=this.distance*0.25}}
-getTarget(out){out[0]=this.cam_target[0];out[1]=this.cam_target[1];out[2]=this.cam_target[2]}
-getPosition(out){out[0]=this.cam_pos[0];out[1]=this.cam_pos[1];out[2]=this.cam_pos[2]}
+class Camera {
+	constructor() {
+		// third person view :
+		// 		- camera position is at "player position" + "unit direction" * "distance"
+		// 		- camera target is at "player position"
+		//
+		// first person view :
+		// 		- camera position is at "player position"
+		// 		- camera target is at "player position" - "unit direction" * "distance"
+		//
+		// free gyro :
+		// 		- uses quaternion coordinates `this.rotation`
+		// 		- identity is Z positive unit direction
+		// 		- quaternion is represented as XYZW, scalar last
+		// 		- keyboard movements will follow quaternion-relative XZ plan
+		//
+		// controlled gyro :
+		// 		- uses spherical coordinates (y-oriented gyroscope) `this.azimuth` and `this.elevation`
+		// 		- identity is Z positive unit direction
+		// 		- elevation is an X clockwise rotation [-PI/2, PI/2]
+		// 		- azimuth is a Y clockwise rotation [-PI, PI] full 360°
+		// 		- keyboard movements will follow absolute XZ plan
+
+		// camera position, rotation, distance, fov
+		this.player = new Float32Array([0, 0, 0]);
+		this.rotation = quat.identity();
+		this.azimuth = 0;
+		this.elevation = 0;
+		this.distance = 1.5;
+		this.fov = 70;
+
+		// displayed camera position
+		this.displayed_player = this.player;
+		this.displayed_rotation = this.rotation;
+		this.displayed_azimuth = 0;
+		this.displayed_elevation = 0;
+		this.displayed_distance = this.distance;
+		this.displayed_fov = this.fov;
+
+		// other parameters
+		this.aspect = 16.0/9.0;
+		this.near = 0.01;
+		this.far = 200.0;
+		this.is_first_person = false;
+		this.is_free_gyro = true;
+		this.animation_speed = 20;
+		this.player_speed = 2;
+		this.scroll_speed = 0.003;
+		this.distance_min = 0.2;
+		this.distance_max = 8;
+
+		// events
+		this.mouse_down = false;
+		this.mouse_lock = false;
+		this.mouse_x = 0;
+		this.mouse_y = 0;
+		this.key_W = false;
+		this.key_S = false;
+		this.key_A = false;
+		this.key_D = false;
+		this.key_C = false;
+		this.key_space = false;
+		this.key_shift = false;
+		this.key_lalt = false;
+
+		// out variables
+		this.camera_matrix = m4.identity();
+		this.view_matrix = m4.identity();
+		this.proj_matrix = m4.identity();
+		this.position = new Float32Array([0, 0, 0]);
+		this.target = new Float32Array([0, 0, 0]);
+	}	
+	moveInstantly() {
+		v3.copy(this.displayed_player, this.player);
+		v4.copy(this.displayed_rotation, this.rotation);
+		this.displayed_azimuth = this.azimuth;
+		this.displayed_elevation = this.elevation;
+		this.displayed_distance = this.distance;
+		this.displayed_fov = this.fov;
+	}
+	set1stPersonMode() { this.is_first_person = true; }
+	set3rdPersonMode() { this.is_first_person = false; }
+	setFreeGyroMode()
+	{
+		if (!this.is_free_gyro)
+		{
+			// Retrieve the other gyroscope rotations
+			this.rotation = quat.multiply(quat.identity(), quat.axisRotation(this.elevation, [1, 0, 0]));
+			this.rotation = quat.multiply(this.rotation, quat.axisRotation(this.azimuth, [0, 1, 0]));
+			this.displayed_rotation = this.rotation;
+			this.is_free_gyro = true;
+		}
+	}
+	setYGyroMode()
+	{
+		if (this.is_free_gyro)
+		{
+			// Retrieve the other gyroscope rotations
+			var res = spherical.from_quat(this.rotation);
+			this.azimuth = res[0];
+			this.elevation = res[1];
+			this.displayed_azimuth = res[0];
+			this.displayed_elevation = res[1];
+
+			// We will animate from the "free position" to the "spherical position"
+			// For this we need to copy back the "spherical position" into "free position"
+			// And by delaying, to let the animation happend, before actually swapping mode
+			this.rotation = quat.multiply(quat.identity(), quat.axisRotation(this.elevation, [1, 0, 0]));
+			this.rotation = quat.multiply(this.rotation, quat.axisRotation(this.azimuth, [0, 1, 0]));
+			setTimeout(() => { this.is_free_gyro = false; }, 500);
+		}
+	}
+	update(time)
+	{
+		var ps = this.player_speed * time;
+		if(this.key_shift) { ps *= 6; }
+
+		if (this.is_free_gyro)
+		{
+
+		}
+		else 
+		{
+			var gx_90 = (this.azimuth + 90 * DEG_TO_RAD);
+			var gx = this.azimuth;
+
+			// --- Compute keyboard interaction ---
+			if (this.key_W)
+			{
+				this.player[0] -= Math.cos(gx) * ps;
+				this.player[2] -= Math.sin(gx) * ps;
+			}
+			if (this.key_S)
+			{
+				this.player[0] += Math.cos(gx) * ps;
+				this.player[2] += Math.sin(gx) * ps;
+			}
+			if (this.key_A)
+			{
+				this.player[0] += Math.cos(gx_90) * ps;
+				this.player[2] += Math.sin(gx_90) * ps;
+			}
+			if (this.key_D)
+			{
+				this.player[0] -= Math.cos(gx_90) * ps;
+				this.player[2] -= Math.sin(gx_90) * ps;
+			}
+			if (this.key_space) { this.player[1] += ps; }
+			if (this.key_lalt) { this.player[1] -= ps; }
+		}
+		
+		// --- Compute animation ---
+		var i = Math.pow(0.5, this.animation_speed * time);
+		this.displayed_player = v3.mix(this.player, this.displayed_player, i);
+		this.displayed_rotation = quat.nlerp(this.rotation, this.displayed_rotation, i);
+		this.displayed_azimuth = v1.mix(this.azimuth, this.displayed_azimuth, i);
+		this.displayed_elevation = v1.mix(this.elevation, this.displayed_elevation, i);
+		this.displayed_distance = v1.mix(this.distance, this.displayed_distance, i);
+		this.displayed_fov = v1.mix((this.key_C) ? this.fox / 4 : this.fov, this.displayed_fov, i);
+
+		// --- Compute matrices ---
+		this.target = this.displayed_player;
+		if (this.is_free_gyro)
+		{
+			this.view_matrix = m4.multiplyAll([
+				m4.translation(0, 0, -this.displayed_distance),
+				m4.from_quat(this.displayed_rotation),
+				m4.xyzTranslation(this.displayed_player)
+			]);
+			this.camera_matrix = m4.inverse(this.view_matrix);
+		}
+		else
+		{
+			var gyro_dir = [
+				-Math.sin(this.displayed_azimuth) * Math.cos(this.displayed_elevation),
+				Math.sin(this.displayed_elevation),
+				Math.cos(this.displayed_azimuth) * Math.cos(this.displayed_elevation)
+			];
+			this.position = v3.add(
+				this.target,
+				v3.multiply_v1(gyro_dir, this.displayed_distance)
+			);
+			this.camera_matrix = m4.lookAt(this.position, this.target, [0, 1, 0]);
+			this.view_matrix = m4.inverse(this.camera_matrix);
+		}
+		
+		this.proj_matrix = m4.perspective(this.displayed_fov * DEG_TO_RAD, this.aspect, this.near, this.far);
+	}
+	keyPress(key_code) {
+		//console.log("key " + key_code + " pressed");
+		switch (key_code) {
+		case "KeyW": 	this.key_W = true; 		break; // W (Z fr)
+		case "KeyS": 	this.key_S = true; 		break; // S
+		case "KeyA": 	this.key_A = true; 		break; // A (Q fr)
+		case "KeyD": 	this.key_D = true; 		break; // D
+		case "KeyC": 	this.key_C = true; 		break; // C
+		case "Space": 	this.key_space = true; 	break; // space
+		case "ControlLeft": this.key_lalt = true; 	break; // lalt // exceptionnally ctrl for web
+		case "ShiftLeft": 	this.key_shift = true; 	break; // lshift
+		case "Tab": // TAB
+			if(this.mouse_lock) { this.mouse_lock = false; }
+			else { this.mouse_lock = true; }
+			break;
+		case "F2": document.body.classList.toggle("hide_UI"); break;
+		}
+	}
+	keyRelease(key_code) {
+		//console.log("key " + key_code + " released");
+		switch (key_code) {
+		case "KeyW": 	this.key_W = false; 		break; // W (Z fr)
+		case "KeyS": 	this.key_S = false; 		break; // S
+		case "KeyA": 	this.key_A = false; 		break; // A (Q fr)
+		case "KeyD": 	this.key_D = false; 		break; // D
+		case "KeyC": 	this.key_C = false; 		break; // C
+		case "Space": 	this.key_space = false; 	break; // space
+		case "ControlLeft": this.key_lalt = false; 	break; // left alt // exceptionnally ctrl for web
+		case "ShiftLeft": 	this.key_shift = false; 	break; // left shift
+		}
+	}
+	mousePress(button, x, y) {
+		this.mouse_down = true;
+		this.mouse_x = x;
+		this.mouse_y = y;
+	}
+	mouseRelease(button, x, y) {
+		this.mouse_down = false;
+	}
+	mouseMove(x, y) {
+		if(this.mouse_down || this.mouse_lock) {
+			// actualise le gyroscope
+			var gyro_speed = 0.01;
+			var x_angle = (x - this.mouse_x) * gyro_speed;
+			var y_angle = (y - this.mouse_y) * gyro_speed;
+			if (this.is_free_gyro)
+			{
+				var inv = quat.inverse(this.rotation);
+				this.rotation = quat.multiply(this.rotation, quat.axisRotation(y_angle, quat.multiply_v3(inv, [1, 0, 0])));
+				this.rotation = quat.multiply(this.rotation, quat.axisRotation(x_angle, quat.multiply_v3(inv, [0, 1, 0])));
+			}
+			else
+			{
+				this.elevation += y_angle;
+				this.azimuth += x_angle;
+				// vérifie les limitations du gyroscope :
+				//   - gyroscopeX est une rotation à 360° sans limites, mais on reste dans [-180°, 180°[ pour la variable
+				//   - gyroscopeY est une rotation limitée entre 85° vers le haut et 85° vers le bas
+				if(this.azimuth >= 180 * DEG_TO_RAD)
+				{
+					this.azimuth -= 360 * DEG_TO_RAD;
+					this.displayed_azimuth -= 360 * DEG_TO_RAD;
+				}
+				if(this.azimuth < -180 * DEG_TO_RAD)
+				{
+					this.azimuth += 360 * DEG_TO_RAD;
+					this.displayed_azimuth += 360 * DEG_TO_RAD;
+				}
+				if(this.elevation > 85 * DEG_TO_RAD) { this.elevation = 85 * DEG_TO_RAD; }
+				if(this.elevation < -85 * DEG_TO_RAD) { this.elevation = -85 * DEG_TO_RAD; }
+				//setGyroscope(this.azimuth, this.elevation);
+			}
+			this.mouse_x = x;
+			this.mouse_y = y;
+		}		
+	}
+	mouseWheel(dx, dy) {
+		this.distance += dy * this.distance * this.scroll_speed;
+		if(this.distance > this.distance_max) { this.distance = this.distance_max; }
+		if(this.distance < this.distance_min) { this.distance = this.distance_min; }
+	}
 }
 
 class Shader{

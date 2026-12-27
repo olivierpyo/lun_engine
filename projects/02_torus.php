@@ -23,6 +23,7 @@
 var shader = new Shader();
 var renderer = new Renderer();
 var renderer2 = new Renderer();
+var renderer3 = new Renderer();
 var camera = new Camera();
 
 var gui = new Gui("Torus");
@@ -40,14 +41,17 @@ function init() {
 	loadShaders();
 
 	camera.set3rdPersonMode();
-	camera.moveInstantly(0, 0, 0);
+	camera.gx = PI*1.7;
+	camera.gy = -PI*0.05;
+	camera.moveInstantly();
 
-	var torus = Mesh.Torus(16, 32, 1.0, 0.32, true);
-	var torus2 = Mesh.Torus(16, 32, 1.0, 0.32, true);
+	var torus = Mesh.Torus(16, 48, 1.0, 0.32, true);
+	var torus2 = Mesh.Torus(16, 48, 1.0, 0.32, true);
 	torus2.convertToLines();
 
 	renderer.initFromMesh(torus, Renderer.POSITION, Renderer.NORMAL);
 	renderer2.initFromMesh(torus2, Renderer.POSITION, Renderer.NORMAL);
+	renderer3.initFromMesh(Mesh.Cylinder(48, 0.05, 1.5), Renderer.POSITION, Renderer.NORMAL);
 
     gl.clearColor(0.1, 0.1, 0.1, 1);
 	gl.enable(gl.DEPTH_TEST);
@@ -57,19 +61,23 @@ function draw() {
 	resize();
 	gl.viewport(0, 0, view_width, view_height);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	camera.update(view, proj, position);
+	camera.update(frame_time);
 	
 	shader.bind();
 	var world = m4.multiply(m4.xRotation(-60.0 * DEG_TO_RAD), m4.xyzScaling(1.0));
 	gl.uniformMatrix4fv(shader.loc("u_world"), false, new Float32Array(world));
-	gl.uniformMatrix4fv(shader.loc("u_view"), false, new Float32Array(view));
-	gl.uniformMatrix4fv(shader.loc("u_proj"), false, new Float32Array(proj));
+	gl.uniformMatrix4fv(shader.loc("u_view"), false, new Float32Array(camera.view_matrix));
+	gl.uniformMatrix4fv(shader.loc("u_proj"), false, new Float32Array(camera.proj_matrix));
 	gl.uniform3f(shader.loc("u_color"), 0.05, 0.05, 0.05);
 	gl.uniform1f(shader.loc("u_offset"), 0);
 	renderer.drawElements();
 	gl.uniform3f(shader.loc("u_color"), 1, 1, 1);
 	gl.uniform1f(shader.loc("u_offset"), 0.002);
 	renderer2.drawElements(gl.LINES);
+	gl.uniform3f(shader.loc("u_color"), 0.05, 0.05, 0.05);
+	gl.uniform1f(shader.loc("u_offset"), 0);
+	gl.uniformMatrix4fv(shader.loc("u_world"), false, m4.translation(0, -0.7, 0));
+	renderer3.drawElements();
 	
 	updateFps();
 	gui.update();
@@ -79,7 +87,7 @@ function draw() {
 function resize() {
 	view_width = viewport.clientWidth;
 	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width ||  viewport.height !== view_height) {
+	if(viewport.width !== view_width || viewport.height !== view_height) {
 		viewport.width = view_width;
 		viewport.height = view_height;
 	}
@@ -87,12 +95,11 @@ function resize() {
 }
 
 function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
+	var new_timestamp = Date.now();
+	frame_time = (new_timestamp - timestamp) / 1000.0;
+	if (frame_time > 1) { frame_time = 1; }
+	fps = parseInt(1.0 / frame_time);
+	timestamp = new_timestamp;
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }

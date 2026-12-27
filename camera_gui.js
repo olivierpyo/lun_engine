@@ -13,6 +13,8 @@ gui.multiText([
 gui.button("Move to center", "camera.move(0, 0, 0);");
 gui.button("1st person", "camera.set1stPersonMode();");
 gui.button("3rd person", "camera.set3rdPersonMode();");
+gui.button("Y-oriented gyroscope", "camera.setYGyroMode();");
+gui.button("Free gyroscope", "camera.setFreeGyroMode();");
 gui.slider("fov", camera.fov, "camera.fov", 1.0, 100.0, 1);
 gui.slider("near", camera.near, "camera.near", 0.01, 2, 0.001);
 gui.slider("far", camera.far, "camera.far", 10, 200, 1);

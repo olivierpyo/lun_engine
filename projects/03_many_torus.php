@@ -49,8 +49,8 @@ function init() {
 	loadShaders();
 
 	camera.set3rdPersonMode();
-	camera.moveInstantly(0, 0, 0);
-	camera.setDistance(4);
+	camera.distance = 4;
+	camera.moveInstantly();
 
 	var torus = Mesh.Torus(16, 32, 1.0, 0.32, true);
 	renderer.initFromMesh(torus, Renderer.POSITION, Renderer.NORMAL);
@@ -83,16 +83,16 @@ function draw() {
 	gl.viewport(0, 0, view_width, view_height);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 	if(camera_rot) {
-		camera.gyro_x += 0.001;
+		camera.gx += 0.001;
 	}
-	camera.update(view, proj, position);
+	camera.update(frame_time);
 	if(torus_rot) {
 		animation++;
 	}
 	
 	shader.bind();
-	gl.uniformMatrix4fv(shader.loc("u_view"), false, new Float32Array(view));
-	gl.uniformMatrix4fv(shader.loc("u_proj"), false, new Float32Array(proj));
+	gl.uniformMatrix4fv(shader.loc("u_view"), false, new Float32Array(camera.view_matrix));
+	gl.uniformMatrix4fv(shader.loc("u_proj"), false, new Float32Array(camera.proj_matrix));
 	for(var i = 0; i < nb_instances; i++) {
 		gl.uniformMatrix4fv(shader.loc("u_world"), false, new Float32Array(matrices[i]));
 		gl.uniformMatrix4fv(shader.loc("u_rot"), false, new Float32Array(m4.zRotation(animation/1000*(i/100))));
@@ -115,12 +115,11 @@ function resize() {
 }
 
 function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
+	var new_timestamp = Date.now();
+	frame_time = (new_timestamp - timestamp) / 1000.0;
+	if (frame_time > 1) { frame_time = 1; }
+	fps = parseInt(1.0 / frame_time);
+	timestamp = new_timestamp;
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }
