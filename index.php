@@ -126,7 +126,8 @@
 		margin: 0px auto;
 		margin-bottom: 24px;
 		width: 256px;
-		background: var(--card-bg);
+		/*background: var(--card-bg);*/
+		background: #1a1a1a;
 		box-shadow: var(--card-shadow);
 		border: 1px solid var(--card-border);
 	}
