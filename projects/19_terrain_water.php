@@ -99,10 +99,12 @@ function init() {
 	loadShaders();
 
 	camera.set3rdPersonMode();	
-	camera.gyro_x = 0;
+	//camera.gyro_x = 0;
 	//camera.gyro_y = -PI*0.05;
-	camera.moveInstantly(6, 0.5, 2);
-	camera.setDistance(0.5);
+	camera.distance = 0.5;
+	camera.player = [6, 0.5, 2];
+	camera.moveInstantly();
+	
 
 	renderer_terrain.initFromMesh(Mesh.Grid(resolution, resolution, scale, true), Renderer.POSITION, Renderer.TEXCOORD);
 	renderer_water.initFromMesh(Mesh.Plane(scale, true), Renderer.POSITION, Renderer.TEXCOORD);
@@ -121,7 +123,10 @@ function draw() {
 	resize();
 	//gl.viewport(0, 0, view_width, view_height);
 	//gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	camera.update(view, proj, position);
+	camera.update(frame_time);
+	var view = camera.view_matrix;
+	var proj = camera.proj_matrix;
+	var position = camera.position;
 
 	animation += 0.001;
 
@@ -148,7 +153,7 @@ function draw() {
     
     drawEnvmap(proj, view);
 	drawTerrain(proj_view, 0);
-	drawWater(proj_view);
+	drawWater(proj_view, position);
 
 	updateFps();
 	gui.update();
@@ -190,7 +195,7 @@ function drawTerrain(proj_view, clipPlane) {
 	renderer_terrain.drawElements();
 }
 
-function drawWater(proj_view) {
+function drawWater(proj_view, position) {
 	gl.enable(gl.DEPTH_TEST);
 	gl.disable(gl.CULL_FACE);
 	gl.enable(gl.BLEND);
@@ -217,12 +222,11 @@ function resize() {
 }
 
 function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
+	var new_timestamp = Date.now();
+	frame_time = (new_timestamp - timestamp) / 1000.0;
+	if (frame_time > 1) { frame_time = 1; }
+	fps = parseInt(1.0 / frame_time);
+	timestamp = new_timestamp;
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }

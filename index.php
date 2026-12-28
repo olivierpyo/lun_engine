@@ -274,7 +274,7 @@ var data_projects = [
 var data_templates = [
 	{
 		"title": "Water",
-		"name": "19_terrian_water",
+		"name": "19_terrain_water",
 		"desc": "Water distorsions and reflexions.",
 	},
 	{
