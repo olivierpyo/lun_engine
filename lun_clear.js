@@ -34,21 +34,56 @@
 
 class Camera {
 	constructor() {
-		this.player = new Float32Array([0, 0, 0]); // player position
-		this.rotation = new Float32Array([0, 0, 0, 0]); // camera direction (quat)
-		this.gyro_x = 0;
-		this.gyro_y = 0;
+		// third person view :
+		// 		- camera position is at "player position" + "unit direction" * "distance"
+		// 		- camera target is at "player position"
+		//
+		// first person view :
+		// 		- camera position is at "player position"
+		// 		- camera target is at "player position" - "unit direction" * "distance"
+		//
+		// free gyro :
+		// 		- uses quaternion coordinates `this.rotation`
+		// 		- identity is Z positive unit direction
+		// 		- quaternion is represented as XYZW, scalar last
+		// 		- keyboard movements will follow quaternion-relative XZ plan
+		//
+		// controlled gyro :
+		// 		- uses spherical coordinates (y-oriented gyroscope) `this.azimuth` and `this.elevation`
+		// 		- identity is Z positive unit direction
+		// 		- elevation is an X clockwise rotation [-PI/2, PI/2]
+		// 		- azimuth is a Y clockwise rotation [-PI, PI] full 360°
+		// 		- keyboard movements will follow absolute XZ plan
+
+		// camera position, rotation, distance, fov
+		this.player = new Float32Array([0, 0, 0]);
+		this.rotation = quat.identity();
+		this.azimuth = 0;
+		this.elevation = 0;
 		this.distance = 1.5;
 		this.fov = 70;
+
+		// displayed camera position
 		this.displayed_player = this.player;
 		this.displayed_rotation = this.rotation;
+		this.displayed_azimuth = 0;
+		this.displayed_elevation = 0;
 		this.displayed_distance = this.distance;
 		this.displayed_fov = this.fov;
+
+		// other parameters
 		this.aspect = 16.0/9.0;
 		this.near = 0.01;
 		this.far = 200.0;
 		this.is_first_person = false;
-		this.is_free_gyro = false;
+		this.is_free_gyro = true;
+		this.animation_speed = 20;
+		this.player_speed = 2;
+		this.scroll_speed = 0.003;
+		this.distance_min = 0.2;
+		this.distance_max = 8;
+
+		// events
 		this.mouse_down = false;
 		this.mouse_lock = false;
 		this.mouse_x = 0;
@@ -61,7 +96,6 @@ class Camera {
 		this.key_space = false;
 		this.key_shift = false;
 		this.key_lalt = false;
-		this.animation_speed = 30.0;
 
 		// out variables
 		this.camera_matrix = m4.identity();
@@ -70,24 +104,49 @@ class Camera {
 		this.position = new Float32Array([0, 0, 0]);
 		this.target = new Float32Array([0, 0, 0]);
 	}	
-	move(v) {
-		v3.copy(this.player, v);
-	}
-	moveInstantly(v) {
-		this.move(v);
-		v3.copy(this.displayed_player, v);
-	}
-	setGyroscope(gyro_x, gyro_y) {
-		this.gyro_x = gyro_x * DEG_TO_RAD;
-		this.gyro_y = gyro_y * DEG_TO_RAD;
+	moveInstantly() {
+		v3.copy(this.displayed_player, this.player);
+		v4.copy(this.displayed_rotation, this.rotation);
+		this.displayed_azimuth = this.azimuth;
+		this.displayed_elevation = this.elevation;
+		this.displayed_distance = this.distance;
+		this.displayed_fov = this.fov;
 	}
 	set1stPersonMode() { this.is_first_person = true; }
 	set3rdPersonMode() { this.is_first_person = false; }
-	setFreeGyroMode() { this.is_free_gyro = true; }
-	setYGyroMode() { this.is_free_gyro = false; }
+	setFreeGyroMode()
+	{
+		if (!this.is_free_gyro)
+		{
+			// Retrieve the other gyroscope rotations
+			this.rotation = quat.multiply(quat.identity(), quat.axisRotation(this.elevation, [1, 0, 0]));
+			this.rotation = quat.multiply(this.rotation, quat.axisRotation(this.azimuth, [0, 1, 0]));
+			this.displayed_rotation = this.rotation;
+			this.is_free_gyro = true;
+		}
+	}
+	setYGyroMode()
+	{
+		if (this.is_free_gyro)
+		{
+			// Retrieve the other gyroscope rotations
+			var res = spherical.from_quat(this.rotation);
+			this.azimuth = res[0];
+			this.elevation = res[1];
+			this.displayed_azimuth = res[0];
+			this.displayed_elevation = res[1];
+
+			// We will animate from the "free position" to the "spherical position"
+			// For this we need to copy back the "spherical position" into "free position"
+			// And by delaying, to let the animation happend, before actually swapping mode
+			this.rotation = quat.multiply(quat.identity(), quat.axisRotation(this.elevation, [1, 0, 0]));
+			this.rotation = quat.multiply(this.rotation, quat.axisRotation(this.azimuth, [0, 1, 0]));
+			setTimeout(() => { this.is_free_gyro = false; }, 500);
+		}
+	}
 	update(time)
 	{
-		var ps = 0.2;
+		var ps = this.player_speed * time;
 		if(this.key_shift) { ps *= 6; }
 
 		if (this.is_free_gyro)
@@ -96,8 +155,8 @@ class Camera {
 		}
 		else 
 		{
-			var gx_90 = (this.gyro_x + 90 * DEG_TO_RAD);
-			var gx = this.gyro_x;
+			var gx_90 = (this.azimuth + 90 * DEG_TO_RAD);
+			var gx = this.azimuth;
 
 			// --- Compute keyboard interaction ---
 			if (this.key_W)
@@ -127,22 +186,38 @@ class Camera {
 		// --- Compute animation ---
 		var i = Math.pow(0.5, this.animation_speed * time);
 		this.displayed_player = v3.mix(this.player, this.displayed_player, i);
-		this.displayed_rotation = v4.mix(this.rotation, this.displayed_rotation, i);
+		this.displayed_rotation = quat.nlerp(this.rotation, this.displayed_rotation, i);
+		this.displayed_azimuth = v1.mix(this.azimuth, this.displayed_azimuth, i);
+		this.displayed_elevation = v1.mix(this.elevation, this.displayed_elevation, i);
 		this.displayed_distance = v1.mix(this.distance, this.displayed_distance, i);
 		this.displayed_fov = v1.mix((this.key_C) ? this.fox / 4 : this.fov, this.displayed_fov, i);
 
 		// --- Compute matrices ---
 		this.target = this.displayed_player;
-		this.position = v3.add(
-			this.displayed_player,
-			v3.multiply_v1([
-				Math.cos(this.gyro_x) * Math.cos(this.gyro_y),
-				-Math.sin(this.gyro_y),
-				Math.sin(this.gyro_x) * Math.cos(this.gyro_y)
-			], this.displayed_distance)
-		);
-		this.camera_matrix = m4.lookAt(this.position, this.target, [0, 1, 0]);
-		this.view_matrix = m4.inverse(this.camera_matrix);
+		if (this.is_free_gyro)
+		{
+			this.view_matrix = m4.multiplyAll([
+				m4.translation(0, 0, -this.displayed_distance),
+				m4.from_quat(this.displayed_rotation),
+				m4.xyzTranslation(this.displayed_player)
+			]);
+			this.camera_matrix = m4.inverse(this.view_matrix);
+		}
+		else
+		{
+			var gyro_dir = [
+				-Math.sin(this.displayed_azimuth) * Math.cos(this.displayed_elevation),
+				Math.sin(this.displayed_elevation),
+				Math.cos(this.displayed_azimuth) * Math.cos(this.displayed_elevation)
+			];
+			this.position = v3.add(
+				this.target,
+				v3.multiply_v1(gyro_dir, this.displayed_distance)
+			);
+			this.camera_matrix = m4.lookAt(this.position, this.target, [0, 1, 0]);
+			this.view_matrix = m4.inverse(this.camera_matrix);
+		}
+		
 		this.proj_matrix = m4.perspective(this.displayed_fov * DEG_TO_RAD, this.aspect, this.near, this.far);
 	}
 	keyPress(key_code) {
@@ -187,25 +262,44 @@ class Camera {
 	mouseMove(x, y) {
 		if(this.mouse_down || this.mouse_lock) {
 			// actualise le gyroscope
-			var gyro_speed = 0.008;
-			this.gyro_x += (x - this.mouse_x) * gyro_speed;
-			this.gyro_y += (this.mouse_y - y) * gyro_speed;
-			// vérifie les limitations du gyroscope :
-			//   - gyroscopeX est une rotation à 360° sans limites, mais on reste dans [0, 360[ pour la variable
-			//   - gyroscopeY est une rotation limitée entre 85° vers le haut et 85° vers le bas
-			if(this.gyro_x >= 360 * DEG_TO_RAD) { this.gyro_x -= 360 * DEG_TO_RAD; }
-			if(this.gyro_x < 0 * DEG_TO_RAD) { this.gyro_x += 360 * DEG_TO_RAD; }
-			if(this.gyro_y > 85 * DEG_TO_RAD) { this.gyro_y = 85 * DEG_TO_RAD; }
-			if(this.gyro_y < -85 * DEG_TO_RAD) { this.gyro_y = -85 * DEG_TO_RAD; }
-			//setGyroscope(this.gyro_x, this.gyro_y);
+			var gyro_speed = 0.01;
+			var x_angle = (x - this.mouse_x) * gyro_speed;
+			var y_angle = (y - this.mouse_y) * gyro_speed;
+			if (this.is_free_gyro)
+			{
+				var inv = quat.inverse(this.rotation);
+				this.rotation = quat.multiply(this.rotation, quat.axisRotation(y_angle, quat.multiply_v3(inv, [1, 0, 0])));
+				this.rotation = quat.multiply(this.rotation, quat.axisRotation(x_angle, quat.multiply_v3(inv, [0, 1, 0])));
+			}
+			else
+			{
+				this.elevation += y_angle;
+				this.azimuth += x_angle;
+				// vérifie les limitations du gyroscope :
+				//   - gyroscopeX est une rotation à 360° sans limites, mais on reste dans [-180°, 180°[ pour la variable
+				//   - gyroscopeY est une rotation limitée entre 85° vers le haut et 85° vers le bas
+				if(this.azimuth >= 180 * DEG_TO_RAD)
+				{
+					this.azimuth -= 360 * DEG_TO_RAD;
+					this.displayed_azimuth -= 360 * DEG_TO_RAD;
+				}
+				if(this.azimuth < -180 * DEG_TO_RAD)
+				{
+					this.azimuth += 360 * DEG_TO_RAD;
+					this.displayed_azimuth += 360 * DEG_TO_RAD;
+				}
+				if(this.elevation > 85 * DEG_TO_RAD) { this.elevation = 85 * DEG_TO_RAD; }
+				if(this.elevation < -85 * DEG_TO_RAD) { this.elevation = -85 * DEG_TO_RAD; }
+				//setGyroscope(this.azimuth, this.elevation);
+			}
 			this.mouse_x = x;
 			this.mouse_y = y;
 		}		
 	}
 	mouseWheel(dx, dy) {
-		this.cam_distance += dy * this.cam_distance * 0.003;
-		if(this.cam_distance > this.distance * 4.0) { this.cam_distance = this.distance * 4.0; }
-		if(this.cam_distance < this.distance * 0.25) { this.cam_distance = this.distance * 0.25; }
+		this.distance += dy * this.distance * this.scroll_speed;
+		if(this.distance > this.distance_max) { this.distance = this.distance_max; }
+		if(this.distance < this.distance_min) { this.distance = this.distance_min; }
 	}
 }
 
