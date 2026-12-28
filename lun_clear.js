@@ -146,41 +146,51 @@ class Camera {
 	}
 	update(time)
 	{
-		var ps = this.player_speed * time;
-		if(this.key_shift) { ps *= 6; }
+		var speed = this.player_speed * time;
+		if(this.key_shift) { speed *= 6; }
 
-		if (this.is_free_gyro)
+		// --- Compute keyboard interaction ---
+		var dir = v3.normalize([
+			(this.key_D ? 1 : 0) - (this.key_A ? 1 : 0),
+			(this.key_space ? 1 : 0) - (this.key_lalt ? 1 : 0),
+			(this.key_S ? 1 : 0) - (this.key_W ? 1 : 0)
+		]);
+		if (dir[0] != 0 || dir[1] != 0 || dir[2] != 0)
 		{
+			if (this.is_free_gyro)
+			{
+				/*
+					We will move relatively to current rotation (unit quaternion).
+					For this, we multiply the direction by the inverse of the quaternion converted into a 4x4 matrix.
+					Here is a GLSL equivalent :
+					`vec3 rotated_dir = vec3(inv_rotation * vec4(dir, 1.0));`
+				*/
+				var rotated_dir = m4.multiply_v4(m4.from_quat(quat.inverse(this.rotation)), v4.from_v3(dir, 1.0));
+				this.player = v3.add(this.player, v3.multiply_v1(rotated_dir, speed));
+			}
+			else 
+			{
+				/*
+					We will move on XZ plan whatever elevation has camera,
+					but azimuth will influence direction.
 
-		}
-		else 
-		{
-			var gx_90 = (this.azimuth + 90 * DEG_TO_RAD);
-			var gx = this.azimuth;
-
-			// --- Compute keyboard interaction ---
-			if (this.key_W)
-			{
-				this.player[0] -= Math.cos(gx) * ps;
-				this.player[2] -= Math.sin(gx) * ps;
+					Considering our azimuth has clockwise rotation,
+					X movement can be written as :
+						X : cos(α)
+						Z : sin(α)
+					Z movement can be written as :
+						X : -sin(α)
+						Z : cos(α)
+					Y is always Y.
+				*/
+				var cos = Math.cos(this.azimuth), sin = Math.sin(this.azimuth);
+				var rotated_dir = [
+					cos * dir[0] - sin * dir[2],
+					dir[1],
+					sin * dir[0] + cos * dir[2]
+				];
+				this.player = v3.add(this.player, v3.multiply_v1(rotated_dir, speed));
 			}
-			if (this.key_S)
-			{
-				this.player[0] += Math.cos(gx) * ps;
-				this.player[2] += Math.sin(gx) * ps;
-			}
-			if (this.key_A)
-			{
-				this.player[0] += Math.cos(gx_90) * ps;
-				this.player[2] += Math.sin(gx_90) * ps;
-			}
-			if (this.key_D)
-			{
-				this.player[0] -= Math.cos(gx_90) * ps;
-				this.player[2] -= Math.sin(gx_90) * ps;
-			}
-			if (this.key_space) { this.player[1] += ps; }
-			if (this.key_lalt) { this.player[1] -= ps; }
 		}
 		
 		// --- Compute animation ---
@@ -190,18 +200,26 @@ class Camera {
 		this.displayed_azimuth = v1.mix(this.azimuth, this.displayed_azimuth, i);
 		this.displayed_elevation = v1.mix(this.elevation, this.displayed_elevation, i);
 		this.displayed_distance = v1.mix(this.distance, this.displayed_distance, i);
-		this.displayed_fov = v1.mix((this.key_C) ? this.fox / 4 : this.fov, this.displayed_fov, i);
+		this.displayed_fov = v1.mix((this.key_C) ? this.fov / 4 : this.fov, this.displayed_fov, i);
 
 		// --- Compute matrices ---
 		this.target = this.displayed_player;
 		if (this.is_free_gyro)
-		{
+		{	
+			var distance_matrix = m4.identity();
+			if (!this.is_first_person)
+			{
+				distance_matrix = m4.translation(0, 0, -this.displayed_distance);
+			}
 			this.view_matrix = m4.multiplyAll([
-				m4.translation(0, 0, -this.displayed_distance),
+				distance_matrix,
 				m4.from_quat(this.displayed_rotation),
-				m4.xyzTranslation(this.displayed_player)
+				m4.xyzTranslation(v3.multiply_v1(this.displayed_player, -1))
 			]);
 			this.camera_matrix = m4.inverse(this.view_matrix);
+			this.position[0] = this.camera_matrix[12];
+			this.position[1] = this.camera_matrix[13];
+			this.position[2] = this.camera_matrix[14];
 		}
 		else
 		{
@@ -210,14 +228,24 @@ class Camera {
 				Math.sin(this.displayed_elevation),
 				Math.cos(this.displayed_azimuth) * Math.cos(this.displayed_elevation)
 			];
-			this.position = v3.add(
-				this.target,
-				v3.multiply_v1(gyro_dir, this.displayed_distance)
-			);
+			if (this.is_first_person)
+			{
+				this.position = this.target;
+				this.target = v3.add(
+					this.position,
+					v3.multiply_v1(gyro_dir, -this.displayed_distance)
+				);
+			}
+			else
+			{
+				this.position = v3.add(
+					this.target,
+					v3.multiply_v1(gyro_dir, this.displayed_distance)
+				);
+			}
 			this.camera_matrix = m4.lookAt(this.position, this.target, [0, 1, 0]);
 			this.view_matrix = m4.inverse(this.camera_matrix);
 		}
-		
 		this.proj_matrix = m4.perspective(this.displayed_fov * DEG_TO_RAD, this.aspect, this.near, this.far);
 	}
 	keyPress(key_code) {

@@ -10,7 +10,7 @@ gui.multiText([
 	"- <strong>F2</strong> to show/hide UI",
 	"- <strong>F11</strong> for navigator fullscreen"
 ]);
-gui.button("Move to center", "camera.move(0, 0, 0);");
+gui.button("Move to center", "camera.player = [0, 0, 0];");
 gui.button("1st person", "camera.set1stPersonMode();");
 gui.button("3rd person", "camera.set3rdPersonMode();");
 gui.button("Y-oriented gyroscope", "camera.setYGyroMode();");
