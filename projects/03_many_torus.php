@@ -83,7 +83,7 @@ function draw() {
 	gl.viewport(0, 0, view_width, view_height);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 	if(camera_rot) {
-		camera.gx += 0.001;
+		camera.rotate(0.001, 0);
 	}
 	camera.update(frame_time);
 	if(torus_rot) {

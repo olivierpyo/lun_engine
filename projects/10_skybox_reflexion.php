@@ -72,8 +72,8 @@ function init() {
 	loadShaders();
 
 	camera.set3rdPersonMode();	
-	//camera.gyro_x = PI*1.7;
-	//camera.gyro_y = -PI*0.05;
+	camera.setYGyroMode();
+	camera.rotate(PI * 1.3, PI * 0.05);
 	camera.moveInstantly();
 
 	car.load();
@@ -95,9 +95,10 @@ function draw() {
 	resize();
 	gl.viewport(0, 0, view_width, view_height);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	/*if(camera_rot) {
-		camera.gyro_x += 0.001;
-	}*/
+	if (camera_rot)
+	{
+		camera.rotate(0.001, 0);
+	}
 	camera.update(frame_time);
 	var view = camera.view_matrix;
 	var proj = camera.proj_matrix;

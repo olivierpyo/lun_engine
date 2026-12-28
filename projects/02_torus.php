@@ -41,8 +41,8 @@ function init() {
 	loadShaders();
 
 	camera.set3rdPersonMode();
-	camera.gx = PI*1.7;
-	camera.gy = -PI*0.05;
+	camera.setFreeGyroMode();
+	camera.rotate(PI * 1.7, -PI * 0.05);
 	camera.moveInstantly();
 
 	var torus = Mesh.Torus(16, 48, 1.0, 0.32, true);
@@ -51,7 +51,7 @@ function init() {
 
 	renderer.initFromMesh(torus, Renderer.POSITION, Renderer.NORMAL);
 	renderer2.initFromMesh(torus2, Renderer.POSITION, Renderer.NORMAL);
-	renderer3.initFromMesh(Mesh.Cylinder(48, 0.05, 1.5), Renderer.POSITION, Renderer.NORMAL);
+	//renderer3.initFromMesh(Mesh.Cylinder(48, 0.05, 1.5), Renderer.POSITION, Renderer.NORMAL);
 
     gl.clearColor(0.1, 0.1, 0.1, 1);
 	gl.enable(gl.DEPTH_TEST);
@@ -74,10 +74,11 @@ function draw() {
 	gl.uniform3f(shader.loc("u_color"), 1, 1, 1);
 	gl.uniform1f(shader.loc("u_offset"), 0.002);
 	renderer2.drawElements(gl.LINES);
-	gl.uniform3f(shader.loc("u_color"), 0.05, 0.05, 0.05);
+	
+	/*gl.uniform3f(shader.loc("u_color"), 0.05, 0.05, 0.05);
 	gl.uniform1f(shader.loc("u_offset"), 0);
 	gl.uniformMatrix4fv(shader.loc("u_world"), false, m4.translation(0, -0.7, 0));
-	renderer3.drawElements();
+	renderer3.drawElements();*/
 	
 	updateFps();
 	gui.update();
