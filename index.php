@@ -273,6 +273,16 @@ var data_projects = [
 
 var data_templates = [
 	{
+		"title": "Aurora and mirrors",
+		"name": "23_aurora",
+		"desc": "Aurora fragment-shader with animated losange mirrors.",
+	},
+	{
+		"title": "Mirrors",
+		"name": "22_mirrors",
+		"desc": "Animated losange mirrors.",
+	},
+	{
 		"title": "Water",
 		"name": "19_terrain_water",
 		"desc": "Water distorsions and reflexions.",
