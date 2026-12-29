@@ -3,17 +3,21 @@
 	/* --- Lun Gui --- */
 	--global-scale: 1.0;
 	--global-zoom: calc(100% * var(--global-scale));
-	--global-width: calc(400px * var(--global-scale));
+	--global-width: calc(320px * var(--global-scale));
+	--global-border-radius: 2px;
+	--global-hor-padding: 12px;
 	--title-font-family: "OmegaFlight";
 	--text-font-family: "Arial";
 	--text-font-size: 14px;
 
 	/* --- Slider --- */
-	--slider-width: calc(var(--global-width) * 0.75);
-	--track-height: 16px;
-	--thumb-height: 16px;
-	--thumb-width: 16px;
-	
+	--slider-width: var(--global-width);
+	--slider-height: 20px;
+	--slider-bg: linear-gradient(to right, #689ff422 0%, #689ff466 100%);
+
+
+
+
 	--form-control-color: #689ff4;
 	--form-control-disabled: #959495;
 	
@@ -59,12 +63,17 @@ html {
 	max-height: 100vh;
 	overflow-y: auto;
 	width: var(--global-width);
+	overflow-x: hidden;
 }
 .gui .title {
 	padding: 8px 16px;
 	/*background: #689ff44f;
 	background: #689ff4;*/
-	background: #689ff466;
+	/*background: #689ff466;*/
+	background: #00ffe1;
+	background: linear-gradient(90deg,rgba(0, 255, 225, 1) 0%, rgba(153, 0, 255, 1) 100%);
+	color: black;
+
 	font-size: 16px;
 	font-family: var(--title-font-family);
 	zoom: var(--global-zoom);
@@ -74,7 +83,7 @@ html {
 	font-size: 16px;
 }
 .gui .content {
-	padding: 8px 16px;
+	width: var(--global-width);
 }
 .hide_UI .gui {
 	display: none;
@@ -101,7 +110,8 @@ html {
 
 /* --- Parameter --- */
 .gui .param {
-	margin-bottom: 4px;
+	margin-bottom: 2px;
+	padding: 0px var(--global-hor-padding);
 	font-family: var(--text-font-family);
 	font-size: var(--text-font-size);
 	zoom: var(--global-zoom);
@@ -134,47 +144,60 @@ html {
 }
 
 /* --- Parameter : Slider --- */
-.log_scale input[type="range"]::-moz-range-track, .log_scale input[type="range"]::-webkit-slider-runnable-track {
-	background: linear-gradient(to right, #689ff422 0%, #689ff4dd 100%);
+.slider {
+	height: var(--slider-height);
 }
-input[type="range"] {
+.slider input[type="range"] {
 	appearance: none;
-	background: transparent;
-	width: var(--slider-width);
+	width: calc(var(--slider-width) - 2 * var(--global-hor-padding));
+	height: var(--slider-height);
 	cursor: pointer;
-	border-radius: 3px;
+	border-radius: var(--global-border-radius);
 }
-input[type="range"]::-webkit-slider-runnable-track {
-	background: linear-gradient(to right, #689ff422 0%, #689ff466 100%);
-	height: var(--track-height);
-	border-radius: 3px;
-}  
-input[type="range"]::-moz-range-track {
-	background: linear-gradient(to right, #689ff422 0%, #689ff466 100%);
-	height: var(--track-height);
-	border-radius: 3px;
+.slider input[type="range"]::-webkit-slider-runnable-track,
+.slider input[type="range"]::-moz-range-track {
+	height: var(--slider-height);
+	border-radius: var(--global-border-radius);
 }
-input[type="range"]::-webkit-slider-thumb {
+.slider input[type="range"]::-webkit-slider-thumb {
 	appearance: none;
-	background: #7295cc;
+	background: #566fb8;
+	background: linear-gradient(0deg,rgba(86, 111, 184, 1) 0%, rgba(41, 52, 86, 1) 10%, rgba(41, 52, 86, 1) 90%, rgba(86, 111, 184, 1) 100%);
 	border-radius: 50%;
-	width: var(--thumb-width);
-	height: var(--thumb-height);
+	width: calc(2 * var(--slider-height));
+	height: var(--slider-height);
 	margin-top: calc((var(--track-height) / 2) - (var(--thumb-height) / 2));
-	border: 0px solid #67778e;
+	border-radius: var(--global-border-radius);
+	border: none;
 }
-input[type="range"]::-moz-range-thumb {
-	appearance: none;
-	background: #7295cc;
-	border-radius: 0;
-	border-radius: 50%;
-	border: 0px solid #67778e;
-}
+.slider input[type="range"]::-moz-range-thumb {
 
-.gui .slider .value {
+	appearance: none;
+	background: #566fb8;
+	background: linear-gradient(0deg,rgba(86, 111, 184, 1) 0%, rgba(41, 52, 86, 1) 10%, rgba(41, 52, 86, 1) 90%, rgba(86, 111, 184, 1) 100%);
+	width: calc(0.7 * var(--slider-height));
+	height: var(--slider-height);
+	border-radius: var(--global-border-radius);
+	border: none;
+}
+.slider input {
 	position: absolute;
-	width: var(--slider-width);
-	text-align: center;
+	background: #18191d;
+}
+.slider span {
+	position: absolute;
+	width: calc(var(--slider-width) - 2 * var(--global-hor-padding));
+	text-align: right;
+	pointer-events: none;
+	margin-top: 1px;
+	padding: 0px var(--global-hor-padding);
+}
+.slider label {
+	position: absolute;
+	text-align: left;
+	pointer-events: none;
+	margin-top: 1px;
+	padding: 0px var(--global-hor-padding);
 }
 
 /* --- Parameter : Checkbox --- */
