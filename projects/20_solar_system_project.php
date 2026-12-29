@@ -301,11 +301,11 @@ var asteroid_size = [];
 
 // planètes
 var planetSpacing = 0.5; // coefficient manuel
-var planetSizeMultipler = 100.0; // pour le GUI
+var planetSizeMultipler = 50.0; // pour le GUI
 // coefficient manuel, planetes 100x plus grandes que les distances, par choix :
 var planetSize = planetSpacing * planetSizeMultipler; 
-var planetSideralMultiplier = 100.0; // coefficient manuel, sidéral 100x plus lent par choix (c'est un diviseur)
-var timeMultipler = 0.02; // coefficient manuel, 1.0 <=> 1 secondes = 1 an
+var planetSideralMultiplier = 1.0; // coefficient manuel, sidéral 100x plus lent par choix (c'est un diviseur)
+var timeMultipler = 0.00014; // coefficient manuel, 1.0 <=> 1 secondes = 1 an
 var ratioPlanetSize = 1.0; // autre coeff manuel, utilisé pour avoir un glow plus large
 // range_values      -> distance (en million de km)	
 // radius_values     -> taille (rayon en million de km)	
@@ -319,7 +319,7 @@ var tilt_values = [0.0, 0.1, 117, 23, 25, 3, 27, 98, 30, 0.0, 0.0];
 var sideral_values = [100, 58.64*24, -243.01*2, 23.934, 24.62, 9.92, 10.65, 17.24, 16.11, 20, 27];
 var revolution_values = [100, 88, 224.7, 365.25, 689, 11.87*365, 29.45*365, 84.07*365, 164.89*365, 1000, 27];	
 var texture_names = ["sun", "mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune", "astéroides", "moon"];
-var earth_cloud_speed = 0.7;
+var earth_cloud_speed = -40;
 var earth_cloud_rotation = 0.0;
 var planet_path_opacity = 0.1;
 var blur_pass_number = 18;
@@ -349,7 +349,7 @@ var planet_start, planet_end = 0; // planète précédente et planète cible
 var cam_start, cam_end;
 var cam_start_distance, cam_end_distance = 0.69634/2.0*8.0;
 var aspect = 1920.0 / 1080.0;
-var gyroscopeX = 30, gyroscopeY = -20;
+var gyroscopeX = 30, gyroscopeY = 20;
 var screenX = -1, screenY = -1;
 var mouseDown = false;
 var camSpeed = 0.01;
@@ -364,7 +364,7 @@ var chromatic_aberration_multilpier = 0.6;
 
 // temps
 var previousTimestamp_2, timestamp_2 = Date.now();
-var years_passed = 0.0;
+var years_passed = 10.0;
 
 var gamma = 1.0;
 var exposure = 1.5;
@@ -372,49 +372,40 @@ var exposure = 1.5;
 var gui = new Gui("Solar System");
 gui.begin();
 gui.presetFPS();
-gui.text("- <strong>F2</strong> to show/hide UI",);
+
+gui.section("Time");
+gui.checkbox("Use time", timeActivated, "timeActivated");
+gui.slider("Time multiplier", timeMultipler, "timeMultipler", 0.00014, 1, 0.00001);
+gui.text("Min : 1sec = 1hour");
+gui.text("Max : 1sec = 1year");
 
 gui.space();
-gui.section("Temps");
-gui.text("  Min: 1s réelle pour 3.65j");	
-gui.text("  Max: 1s réelle pour 1an");
-gui.checkbox("temps ON/OFF", timeActivated, "timeActivated");
-gui.slider("coeff", timeMultipler, "timeMultipler", 0.01, 1, 0.001);
+gui.section("Camera");
+gui.checkbox("Rotation around planet", gyroscopeRotationActivated, "gyroscopeRotationActivated");
+gui.checkbox("Shake (slowly)", shakeActivated, "shakeActivated");
+gui.slider("Azimuth", gyroscopeX, "gyroscopeX", 0, 360, 0.1);
+gui.slider("Elevation", gyroscopeY, "gyroscopeY", -85, 85, 0.1);
+gui.slider("Near", cam_near, "cam_near", 0.1, 4, 0.01);
+gui.slider("Far", cam_far, "cam_far", 100, 5000, 1);
+gui.slider("Fov", cam_fov, "cam_fov", 10, 70, 0.1);
+gui.slider("Distance", cam_distance_multiplier, "cam_distance_multiplier", 100, 300, 1);
 
 gui.space();
-gui.section("Camera parameters");
-gui.text("Gyroscope :");
-gui.checkbox("légère rotation continue", gyroscopeRotationActivated, "gyroscopeRotationActivated");
-gui.checkbox("tremblements", shakeActivated, "shakeActivated");
-gui.slider("X", gyroscopeX, "gyroscopeX", 0, 360, 0.1);
-gui.slider("Y", gyroscopeY, "gyroscopeY", -85, 85, 0.1);
-gui.text("Caméra :");
-gui.slider("near", cam_near, "cam_near", 0.1, 4, 0.01);
-gui.slider("far", cam_far, "cam_far", 100, 5000, 1);
-gui.slider("fov", cam_fov, "cam_fov", 10, 70, 0.1);
-gui.slider("distance", cam_distance_multiplier, "cam_distance_multiplier", 100, 300, 1);
 
-gui.space();
 gui.section("Postprocessing");
-gui.checkbox("aberration chromatique", chromaticActivated, "chromaticActivated");
-gui.slider("intensité", chromatic_aberration_multilpier, "chromatic_aberration_multilpier", 0, 3, 0.001);
-gui.checkbox("grain filmique", grainActivated, "grainActivated");
-gui.slider("opacité grain", filmic_grain_multiplier, "filmic_grain_multiplier", 0, 0.2, 0.001);
-gui.checkbox("vignette", vignetteActivated, "vignetteActivated");
-gui.checkbox("reflets (lens flare)", lensActivated, "lensActivated");
-gui.checkbox("rayons de soleil", raysActivated, "raysActivated");
+gui.checkbox("Vignette", vignetteActivated, "vignetteActivated");
+gui.checkbox("Lens flare", lensActivated, "lensActivated");
+gui.checkbox("Sun rays", raysActivated, "raysActivated");
+gui.checkbox("Gamma x1.7 (planets only)", gammaActivated, "gammaActivated");
+gui.slider("Gamma", gamma, "gamma", 0, 2.2, 0.01);
+gui.slider("Exposure", exposure, "exposure", 0, 4, 0.01);
+//gui.checkbox("chromatic aberration", chromaticActivated, "chromaticActivated");
+gui.slider("Chromatic aberration", chromatic_aberration_multilpier, "chromatic_aberration_multilpier", 0, 3, 0.001);
+//gui.checkbox("Filmic grain", grainActivated, "grainActivated");
+gui.slider("Filmic grain", filmic_grain_multiplier, "filmic_grain_multiplier", 0, 0.2, 0.001);
 
 gui.space();
-gui.checkbox("correction gamma", gammaActivated, "gammaActivated");
-gui.text("(planets already at 1.7 gamma)");
-gui.slider("gamma (extra)", gamma, "gamma", 0, 2.2, 0.01);
-gui.slider("exposure", exposure, "exposure", 0, 4, 0.01);
-
-gui.space();
-gui.section("Planètes");
-gui.text("  Plus sympa en x100,");
-gui.text("  vitesses sidérales aussi,");
-gui.text("  mais taille originale possible.");
+gui.section("Planets");
 function setPlanetSize()
 {
 	planetSize = planetSpacing * planetSizeMultipler; 
@@ -424,22 +415,23 @@ function setPlanetSize()
 	}
 	radius[MOON] = m4.xyzScaling(planetSize * radius_values[MOON]);
 }
-gui.slider("taille planètes", planetSizeMultipler, "planetSizeMultipler", 1, 100, 0.1, "setPlanetSize();");
-gui.slider("diviseur sidéral", planetSideralMultiplier, "planetSideralMultiplier", 1, 100, 0.1);
-gui.slider("opacité chemins", planet_path_opacity, "planet_path_opacity", 0, 1, 0.001);
-gui.slider("nuages (terre)", earth_cloud_speed, "earth_cloud_speed", -8, 8, 0.01);
-gui.text("Astéroïdes");
-gui.slider("espacement", asteroid_spacement, "asteroid_spacement", 1, 50, 0.01);
-gui.slider("taille astéroïdes", asteriod_size_multiplier, "asteriod_size_multiplier", 1, 100, 0.01);
+gui.slider("Planet size multiplier", planetSizeMultipler, "planetSizeMultipler", 1, 100, 0.1, "setPlanetSize();");
+gui.slider("Sideral speed divisor", planetSideralMultiplier, "planetSideralMultiplier", 1, 100, 0.1);
+gui.slider("Path opacity (when travelling)", planet_path_opacity, "planet_path_opacity", 0, 1, 0.001);
+gui.slider("Cloud speed (earth)", earth_cloud_speed, "earth_cloud_speed", -100, 100, 0.1);
+
+gui.space();
+gui.text("Asteroids (todo)");
+gui.slider("Spacing", asteroid_spacement, "asteroid_spacement", 1, 50, 0.01);
+gui.slider("Size", asteriod_size_multiplier, "asteriod_size_multiplier", 1, 100, 0.01);
 
 gui.space();
 gui.section("Glow effect");
-gui.text("(1 est downsamplé de 4 donc x16");
-gui.checkbox("(1) glow par convolution", glowActivated, "glowActivated", "if(glowActivated) { glow2Activated = false; }");
-gui.slider("taille glow", blur_start_size_multiplier, "blur_start_size_multiplier", 0.9, 1.1, 0.0002);
-gui.sliderInt("nb convolutions", blur_pass_number, "blur_pass_number", 1, 64, 1);
-gui.sliderInt("espacement", blur_spacing, "blur_spacing", 1, 16, 1);
-gui.checkbox("(2) glow rapide pré-rendu", glow2Activated, "glow2Activated", "if(glow2Activated) { glowActivated = false; }");
+gui.checkbox("(1) Convolution glow (downsampled x4)", glowActivated, "glowActivated", "if(glowActivated) { glow2Activated = false; }");
+gui.slider("Size", blur_start_size_multiplier, "blur_start_size_multiplier", 0.9, 1.1, 0.0002);
+gui.sliderInt("Nb of pass", blur_pass_number, "blur_pass_number", 1, 64, 1);
+gui.sliderInt("Spacing", blur_spacing, "blur_spacing", 1, 16, 1);
+gui.checkbox("(2) Pre-rendered glow", glow2Activated, "glow2Activated", "if(glow2Activated) { glowActivated = false; }");
 
 
 /*gui.texture(fbo1.texture, 128);
@@ -714,7 +706,7 @@ function draw()
 			projection (view & proj)
 			de ma caméra personnalisée
 	----------------------------------*/
-	var cameraPos = camera.getPosition(gyroscopeX * DEG_TO_RAD, gyroscopeY * DEG_TO_RAD);
+	var cameraPos = camera.getPosition(gyroscopeX * DEG_TO_RAD, -gyroscopeY * DEG_TO_RAD);
 	cameraPos = v3.add(cameraPos, [cam_randX, cam_randY, cam_randZ]);
 	var target = camera.getTarget();
 	var up = [0,1,0];
@@ -1317,7 +1309,7 @@ function mouseMove(e)
 	{
 		// actualise le gyroscope
 		gyroscopeX += (x - screenX) / 1.8;
-		gyroscopeY += (screenY - y) / 1.8;
+		gyroscopeY += (y - screenY) / 1.8;
 		// vérifie les limitations du gyroscope :
 		//   - gyroscopeX est une rotation à 360° sans limites, mais on reste dans [0, 360[ pour la variable
 		//   - gyroscopeY est une rotation limitée entre 85° vers le haut et 85° vers le bas
