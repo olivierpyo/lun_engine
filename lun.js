@@ -1,10 +1,23 @@
-var TEXTURES_TO_LOAD = [0], FILES_TO_LOAD = [0];
+const viewport=document.querySelector("#viewport"),
+gl=viewport.getContext("webgl2"),
 
-const PI = 3.1415926535897932,
+PI = 3.1415926535897932,
 TWO_PI = 6.28318530718,
 RAD_TO_DEG = 57.2957795131,
 DEG_TO_RAD = 0.01745329251,
-DEBUG = false,
+
+lun={
+start(){var max_textures=lun.TEXTURES_TO_LOAD[0];var max_files=lun.FILES_TO_LOAD[0];var max_all=max_textures+max_files;const loading_bar=document.querySelector("#bar");const loading_img=document.querySelector("#loading");if(max_all > 0){if(lun.DEBUG){console.log("Files to load:"+(lun.TEXTURES_TO_LOAD[0]+lun.FILES_TO_LOAD[0]))}loading_img.style.opacity=1;loading_bar.style.opacity=1;}else{loading_img.style.opacity=0;loading_bar.style.opacity=0;}document.querySelector(".gui").style.opacity=0;function loading(){if(lun.TEXTURES_TO_LOAD[0]+lun.FILES_TO_LOAD[0]> 0){var percent=Math.floor((max_all-lun.TEXTURES_TO_LOAD[0]-lun.FILES_TO_LOAD[0])/max_all*100);loading_bar.children[0].style.width=percent+"%";requestAnimationFrame(loading);}else{loading_bar.children[0].style.width="100%";loading_img.style.opacity=0;loading_bar.style.opacity=0;setTimeout(function(){loading_img.style.display="none";loading_bar.style.display="none";},300);document.querySelector(".gui").style.opacity=1;requestAnimationFrame(main);}}function main(){init();draw();}requestAnimationFrame(loading);},
+update(){var t=Date.now();lun.frame_time=(t-lun.timestamp)/1000.0;if(lun.frame_time > 1){lun.frame_time=1;}lun.fps=parseInt(1.0/lun.frame_time);lun.timestamp=t;lun.width=viewport.clientWidth;lun.height=viewport.clientHeight;if(viewport.width !==lun.width||viewport.height !==lun.height){viewport.width=lun.width;viewport.height=lun.height;}},
+width:1920,
+height:1080,
+timestamp:Date.now(),
+fps:0,
+frame_time:0,
+TEXTURES_TO_LOAD:[0],
+FILES_TO_LOAD:[0],
+DEBUG:false,
+},
 
 curv={
 smoothStep(x){var x2=x*x;return 3*x2-(2*x2*x)},
@@ -238,6 +251,7 @@ moveToCenter(){this.player=[0,0,0];}
 moveTo(x,y,z){this.player[0]=x;this.player[1]=y;this.player[2]=z;}
 resetRotation(){this.rotation=quat.identity();this.azimuth=0;this.elevation=0;}
 rotate(x_angle,y_angle){if(this.is_free_gyro){var inv=quat.inverse(this.rotation);this.rotation=quat.multiply(this.rotation,quat.axisRotation(y_angle,quat.multiply_v3(inv,[1,0,0])));this.rotation=quat.multiply(this.rotation,quat.axisRotation(x_angle,quat.multiply_v3(inv,[0,1,0])));}if(!this.is_free_gyro||this.is_transition_free_to_ygyro){this.elevation+=y_angle;this.azimuth+=x_angle;if(this.azimuth >=180*DEG_TO_RAD){this.azimuth-=360*DEG_TO_RAD;this.displayed_azimuth-=360*DEG_TO_RAD;}if(this.azimuth <-180*DEG_TO_RAD){this.azimuth+=360*DEG_TO_RAD;this.displayed_azimuth+=360*DEG_TO_RAD;}if(this.elevation > 85*DEG_TO_RAD){this.elevation=85*DEG_TO_RAD;}if(this.elevation <-85*DEG_TO_RAD){this.elevation=-85*DEG_TO_RAD;}}if(this.is_transition_free_to_ygyro){this.rotation=quat.multiply(quat.identity(),quat.axisRotation(this.elevation,[1,0,0]));this.rotation=quat.multiply(this.rotation,quat.axisRotation(this.azimuth,[0,1,0]));}}
+setDistance(x){this.distance=x}
 moveInstantly(){v3.copy(this.displayed_player,this.player);v4.copy(this.displayed_rotation,this.rotation);this.displayed_azimuth=this.azimuth;this.displayed_elevation=this.elevation;this.displayed_distance=this.distance;this.displayed_fov=this.fov;}
 set1stPersonMode(){this.is_first_person=true;}
 set3rdPersonMode(){this.is_first_person=false;}
@@ -308,6 +322,38 @@ checkbox(name,value,variable,action){var c="";if(value){c="checked"}this.data+="
 radio(selector,name,action,is_selected){var s=is_selected?" selected":"";this.data+="<div class='param radio'><button class='"+selector+s+"' onclick='var l=document.querySelectorAll(\"."+selector+"\");for(var i=0;i<l.length;i++){l[i].className=\""+selector+"\";}this.classList.toggle(\"selected\");"+action+"'>"+name+"</button></div>"}
 texture(tex,height){this.textureManager.texture(tex,height)}
 update(){var list=document.querySelectorAll(".to_update");for(var i=0;i<list.length;i++){list[i].click()}}
+presetFPS()
+{
+	this.value("FPS : ", lun.fps, "lun.fps");
+	//this.button("Reload shaders", "loadShaders();");
+	this.space();
+}
+presetCamera(cam)
+{
+	this.space();
+	this.section("Camera");
+	this.multiText([
+		"- <strong>WASD</strong> to move on XZ plan",
+		"- <strong>Space</strong> and <strong>Ctrl</strong> to move on Y axis",
+		"- Hold <strong>Shift</strong> for faster movement",
+		"- <strong>Left mouse</strong> button for gyroscope (Y oriented)",
+		"- <strong>Mouse wheel</strong> for distance (3rd person only)",
+		"- <strong>C</strong> for quick zoom",
+		"- <strong>F2</strong> to show/hide UI",
+		"- <strong>F11</strong> for navigator fullscreen"
+	]);
+	this.button("Move to center", "camera.moveToCenter();");
+	this.button("1st person", "camera.set1stPersonMode();");
+	this.button("3rd person", "camera.set3rdPersonMode();");
+	this.button("Y-oriented gyroscope", "camera.setYGyroMode();");
+	this.button("Free gyroscope", "camera.setFreeGyroMode();");
+	this.slider("fov", cam.fov, "camera.fov", 1.0, 100.0, 1);
+	this.slider("near", cam.near, "camera.near", 0.01, 2, 0.001);
+	this.slider("far", cam.far, "camera.far", 10, 200, 1);
+	this.radio("test","one","",true);
+	this.radio("test","two","",false);
+	this.space();
+}
 }
 
 class GuiTextureManager{
@@ -356,10 +402,10 @@ static Moebius(nb_h,nb_v,diameter,width,face_Y_axis){nb_h=nb_h||32;nb_v=nb_v||32
 
 class Texture2D{
 constructor(){this.texture=null;this.internal_format=null;this.format=null;this.type=null;this.width=1;this.height=1}
-load(src,internal_format,format,type,filter_param,wrap_param){internal_format=internal_format||gl.RGBA;format=format||gl.RGBA;type=type||gl.UNSIGNED_BYTE;filter_param=filter_param||gl.LINEAR;wrap_param=wrap_param||gl.MIRRORED_REPEAT;TEXTURES_TO_LOAD[0]++;this.texture=gl.createTexture();this.bind();gl.texImage2D(gl.TEXTURE_2D,0,internal_format,1,1,0,format,type,new Uint8Array([50,50,50,255]));this.unbind();var img=new Image();img.src=src;img.gl=gl;img.texture=this.texture;img.to_load=TEXTURES_TO_LOAD;img.addEventListener('load',function(e){var gl=e.currentTarget.gl,to_load=e.currentTarget.to_load;gl.bindTexture(gl.TEXTURE_2D,e.currentTarget.texture);gl.texImage2D(gl.TEXTURE_2D,0,internal_format,format,type,img);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap_param);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap_param);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter_param);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter_param);gl.generateMipmap(gl.TEXTURE_2D);if(DEBUG){console.log(src+" --- OK")}to_load[0]--})}
+load(src,internal_format,format,type,filter_param,wrap_param){internal_format=internal_format||gl.RGBA;format=format||gl.RGBA;type=type||gl.UNSIGNED_BYTE;filter_param=filter_param||gl.LINEAR;wrap_param=wrap_param||gl.MIRRORED_REPEAT;lun.TEXTURES_TO_LOAD[0]++;this.texture=gl.createTexture();this.bind();gl.texImage2D(gl.TEXTURE_2D,0,internal_format,1,1,0,format,type,new Uint8Array([50,50,50,255]));this.unbind();var img=new Image();img.src=src;img.gl=gl;img.texture=this.texture;img.to_load=lun.TEXTURES_TO_LOAD;img.addEventListener('load',function(e){var gl=e.currentTarget.gl,to_load=e.currentTarget.to_load;gl.bindTexture(gl.TEXTURE_2D,e.currentTarget.texture);gl.texImage2D(gl.TEXTURE_2D,0,internal_format,format,type,img);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap_param);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap_param);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter_param);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter_param);gl.generateMipmap(gl.TEXTURE_2D);if(lun.DEBUG){console.log(src+" --- OK")}to_load[0]--})}
 setParameters(wrap_s,wrap_t,min_filter,mag_filter){this.bind();gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap_s);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap_t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,min_filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,mag_filter);this.unbind()}
 create(w,h,internal_format,format,type,filter_param,wrap_param,is_mipmap){w=w||256;h=h||256;this.width=w;this.height=h;internal_format=internal_format||gl.RGBA;format=format||gl.RGBA;type=type||gl.FLOAT;filter_param=filter_param||gl.NEAREST;wrap_param=wrap_param||gl.CLAMP_TO_EDGE;this.internal_format=internal_format;this.format=format;this.type=type;this.texture=gl.createTexture();this.bind();gl.texImage2D(gl.TEXTURE_2D,0,internal_format,w,h,0,format,type,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter_param);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter_param);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap_param);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap_param);if(is_mipmap){gl.generateMipmap(gl.TEXTURE_2D)}this.unbind()}
-resize(w,h){this.width=w;this.height=h;this.bind();gl.texImage2D(gl.TEXTURE_2D,0,this.internal_format,w,h,0,this.format,this.type,null);this.unbind()}
+resize(w,h){if(this.width!=w||this.height!=h){this.width=w;this.height=h;this.bind();gl.texImage2D(gl.TEXTURE_2D,0,this.internal_format,w,h,0,this.format,this.type,null);this.unbind()}}
 bind(){gl.bindTexture(gl.TEXTURE_2D,this.texture)}
 unbind(){gl.bindTexture(gl.TEXTURE_2D,null)}
 linkAndBind(shader,uniform_name,tex_id){gl.activeTexture(gl.TEXTURE0+tex_id);this.bind();gl.uniform1i(shader.loc(uniform_name),tex_id)}
@@ -368,7 +414,7 @@ id(){return this.texture}
 
 class TextureCubeMap{
 constructor(){this.texture=null}
-load(size,files){this.texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_CUBE_MAP,this.texture);[{target:gl.TEXTURE_CUBE_MAP_POSITIVE_X,url:files[0],},{target:gl.TEXTURE_CUBE_MAP_NEGATIVE_X,url:files[1],},{target:gl.TEXTURE_CUBE_MAP_POSITIVE_Y,url:files[2],},{target:gl.TEXTURE_CUBE_MAP_NEGATIVE_Y,url:files[3],},{target:gl.TEXTURE_CUBE_MAP_NEGATIVE_Z,url:files[4],},{target:gl.TEXTURE_CUBE_MAP_POSITIVE_Z,url:files[5],},].forEach((f)=>{TEXTURES_TO_LOAD[0]++;const {target,url}=f;gl.texImage2D(target,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(size*size*4));const img=new Image();img.src=url;img.gl=gl;img.texture=this.texture;img.to_load=TEXTURES_TO_LOAD;img.addEventListener('load',function(e){var gl=e.currentTarget.gl,to_load=e.currentTarget.to_load;gl.bindTexture(gl.TEXTURE_CUBE_MAP,e.currentTarget.texture);gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);to_load[0]--;if(DEBUG){console.log(url+" --- OK")}});});gl.generateMipmap(gl.TEXTURE_CUBE_MAP);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.LINEAR)}
+load(size,files){this.texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_CUBE_MAP,this.texture);[{target:gl.TEXTURE_CUBE_MAP_POSITIVE_X,url:files[0],},{target:gl.TEXTURE_CUBE_MAP_NEGATIVE_X,url:files[1],},{target:gl.TEXTURE_CUBE_MAP_POSITIVE_Y,url:files[2],},{target:gl.TEXTURE_CUBE_MAP_NEGATIVE_Y,url:files[3],},{target:gl.TEXTURE_CUBE_MAP_NEGATIVE_Z,url:files[4],},{target:gl.TEXTURE_CUBE_MAP_POSITIVE_Z,url:files[5],},].forEach((f)=>{lun.TEXTURES_TO_LOAD[0]++;const {target,url}=f;gl.texImage2D(target,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(size*size*4));const img=new Image();img.src=url;img.gl=gl;img.texture=this.texture;img.to_load=lun.TEXTURES_TO_LOAD;img.addEventListener('load',function(e){var gl=e.currentTarget.gl,to_load=e.currentTarget.to_load;gl.bindTexture(gl.TEXTURE_CUBE_MAP,e.currentTarget.texture);gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);to_load[0]--;if(lun.DEBUG){console.log(url+" --- OK")}});});gl.generateMipmap(gl.TEXTURE_CUBE_MAP);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.LINEAR)}
 bind(){gl.bindTexture(gl.TEXTURE_CUBE_MAP,this.texture)}
 unbind(){gl.bindTexture(gl.TEXTURE_CUBE_MAP,null)}
 linkAndBind(shader,uniform_name,tex_id){gl.activeTexture(gl.TEXTURE0 + tex_id);this.bind();gl.uniform1i(shader.loc(uniform_name), tex_id)}
@@ -474,24 +520,24 @@ class Obj {
 		this.path = path;
 	}
 	static request(instance, path, obj_name, mtl_name) {
-		FILES_TO_LOAD[0]+=1;
+		lun.FILES_TO_LOAD[0]+=1;
 		instance.setPath(path);
 		fetch(path + obj_name)
 		.then((res) => res.text())
 		.then((text) => {
 			instance.text_obj = text;
-			FILES_TO_LOAD[0]--;
-			if(DEBUG){console.log(path + obj_name + " --- OK")}
+			lun.FILES_TO_LOAD[0]--;
+			if(lun.DEBUG){console.log(path + obj_name + " --- OK")}
 		})
 		.catch((e) => console.error(e));
 		if(mtl_name) {
-			FILES_TO_LOAD[0]+=1;
+			lun.FILES_TO_LOAD[0]+=1;
 			fetch(path + mtl_name)
 			.then((res) => res.text())
 			.then((text) => {
 				instance.text_mtl = text;
-				FILES_TO_LOAD[0]--;
-				if(DEBUG){console.log(path + mtl_name + " --- OK")}
+				lun.FILES_TO_LOAD[0]--;
+				if(lun.DEBUG){console.log(path + mtl_name + " --- OK")}
 			})
 			.catch((e) => console.error(e));
 		}

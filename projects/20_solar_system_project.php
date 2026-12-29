@@ -10,7 +10,6 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
@@ -51,9 +50,9 @@
 <script id="_systeme_solaire/vertical-blur_v" type="shader"><?php require "shader/systeme_solaire/vertical-blur.vert";?></script>
 <script id="_systeme_solaire/vertical-blur_f" type="shader"><?php require "shader/systeme_solaire/vertical-blur.frag";?></script>
 
-<script>
-<?php require $LUN_PATH . "variables.js";?>
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 
+<script>
 var virtual_camera = new Camera();
 
 const SUN = 0; // considéré comme une planète pour ce programme
@@ -350,7 +349,6 @@ var planet_start, planet_end = 0; // planète précédente et planète cible
 var cam_start, cam_end;
 var cam_start_distance, cam_end_distance = 0.69634/2.0*8.0;
 var aspect = 1920.0 / 1080.0;
-//var view_width = 1920.0, view_height = 1080.0;
 var gyroscopeX = 30, gyroscopeY = -20;
 var screenX = -1, screenY = -1;
 var mouseDown = false;
@@ -373,8 +371,7 @@ var exposure = 1.5;
 
 var gui = new Gui("Solar System");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-//gui.button("Reload shaders", "loadShaders();");
+gui.presetFPS();
 gui.text("- <strong>F2</strong> to show/hide UI",);
 
 gui.space();
@@ -418,9 +415,11 @@ gui.section("Planètes");
 gui.text("  Plus sympa en x100,");
 gui.text("  vitesses sidérales aussi,");
 gui.text("  mais taille originale possible.");
-function setPlanetSize() {
+function setPlanetSize()
+{
 	planetSize = planetSpacing * planetSizeMultipler; 
-	for(var planet = 0 ; planet < NB_PLANETS ; planet++) {
+	for (var planet = 0 ; planet < NB_PLANETS ; planet++)
+	{
 		radius[planet] = m4.xyzScaling(planetSize * radius_values[planet]);
 	}
 	radius[MOON] = m4.xyzScaling(planetSize * radius_values[MOON]);
@@ -453,9 +452,10 @@ gui.end();
 
 var TEX_PATH = "resources/systeme_solaire/texture/";
 var SKYBOX_PATH = "resources/systeme_solaire/skybox/";
-for(var planet = 0 ; planet < NB_PLANETS ; planet++) {
+for (var planet = 0 ; planet < NB_PLANETS ; planet++)
+{
 	texture[planet] = new Texture2D();
-	if(planet != EARTH) { texture[planet].load(TEX_PATH + "2k_" + texture_names[planet] + ".jpg"); }
+	if (planet != EARTH) { texture[planet].load(TEX_PATH + "2k_" + texture_names[planet] + ".jpg"); }
 	else { texture[planet].load(TEX_PATH + "2k_earth_daymap.jpg"); }
 	texture_icon[planet] = new Texture2D();
 	texture_icon[planet].load(
@@ -468,7 +468,8 @@ texture_earth_night.load(TEX_PATH + "2k_earth_nightmap.jpg");
 // textures pour le postprocessing
 texture_grain.load(TEX_PATH + "grain_1.png");
 texture_vignette.load(TEX_PATH + "vignette2.jpg");
-for(var lens = 0 ; lens <= 10 ; lens++) {
+for (var lens = 0 ; lens <= 10 ; lens++)
+{
 	texture_lens[lens] = new Texture2D();
 	texture_lens[lens].load(TEX_PATH + "lens_" + lens + ".png");
 }
@@ -500,8 +501,8 @@ texture_rock_gray.load(TEX_PATH + "rock_gray.jpg");
 // moon
 texture_moon.load(TEX_PATH + "moon.jpg");
 
-
-function loadShaders() {
+function loadShaders()
+{
 	var p = "systeme_solaire\\/";
 	shaderPlanet.load(p+"planet");
 	shaderEarth.load(p+"earth");
@@ -523,7 +524,8 @@ function loadShaders() {
 	shaderShadowAsteroid.load(p+"shadow-asteroid");
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
 	// initialisation du temps
@@ -543,10 +545,10 @@ function init() {
 	rendererCubemap.initFromMesh(Mesh.Cube(), 0, Renderer.POSITION);
 
 	// initialisation des FBO's
-	fbo1.init(view_width, view_height); //, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, gl.REPEAT);
-	fbo2.init(view_width, view_height); //, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, gl.REPEAT);
-	fboFinal.init(view_width, view_height); //, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, gl.REPEAT);
-	fboShadow.init(view_width, view_height); //, gl.RGB, gl.RGB, gl.FLOAT, gl.NEAREST, gl.CLAMP_TO_EDGE);
+	fbo1.init(lun.width, lun.height); //, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, gl.REPEAT);
+	fbo2.init(lun.width, lun.height); //, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, gl.REPEAT);
+	fboFinal.init(lun.width, lun.height); //, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, gl.REPEAT);
+	fboShadow.init(lun.width, lun.height); //, gl.RGB, gl.RGB, gl.FLOAT, gl.NEAREST, gl.CLAMP_TO_EDGE);
 
 	// initialisation lens
 	rendererLens.initFromMesh(Mesh.Plane(1, false), Renderer.POSITION, Renderer.TEXCOORD);
@@ -566,7 +568,8 @@ function init() {
 
 	// astéroïdes (pré calcul des aléatoires)
 	asteroid_pos[0] = [0, 0, 0]; // le premier reste fixe
-	for(var asteroid = 1 ; asteroid < NB_ASTEROIDS ; asteroid++) {
+	for (var asteroid = 1 ; asteroid < NB_ASTEROIDS ; asteroid++)
+	{
 		asteroid_pos[asteroid] = [
 			Math.random() - 0.5,
 			Math.random() - 0.5,
@@ -578,10 +581,10 @@ function init() {
 	obj_asteroid.load();
 	obj_asteroid.initRenderer(Renderer.POSITION, Renderer.NORMAL, Renderer.TEXCOORD);
 	var asteroid_pos_data = [];
-	for(var asteroid = 0; asteroid < NB_ASTEROIDS; asteroid++)
+	for (var asteroid = 0; asteroid < NB_ASTEROIDS; asteroid++)
 	{
 		var id = asteroid * 3;
-		for(var i = 0; i < 3; i++)
+		for (var i = 0; i < 3; i++)
 		{
 			asteroid_pos_data[id+i] = asteroid_pos[asteroid][i];
 		}
@@ -591,7 +594,8 @@ function init() {
 
 	// initialisation interface des cibles (affichage en 2D)
 	rendererTargetIcon.initFromMesh(Mesh.Plane(2.0, false), Renderer.POSITION, Renderer.TEXCOORD);
-	for(var i = 0 ; i < NB_PLANETS+1 ; i++) {
+	for (var i = 0 ; i < NB_PLANETS+1 ; i++)
+	{
 		target_icon[i] = false;
 	}
 
@@ -608,11 +612,17 @@ function init() {
 	gui.textureManager.init();
 }
 
-function draw() {
-	resize();
-	gl.viewport(0, 0, view_width, view_height);
-	//gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	//camera.update(view, proj, position);
+function draw()
+{
+	lun.update();
+
+	fbo1.resize(lun.width/4, lun.height/4);
+	fbo2.resize(lun.width/4, lun.height/4);
+	fboFinal.resize(lun.width, lun.height);
+	fboShadow.resize(lun.width, lun.height);
+	cam_aspect = lun.width / lun.height;
+
+	gl.viewport(0, 0, lun.width, lun.height);
 
 	// Clear all
 	gl.clearColor(0, 0, 0, 1);
@@ -634,7 +644,8 @@ function draw() {
 		Actualise le temps
 	----------------------------------*/
 	timestamp_2 = Date.now();
-	if(timeActivated) {
+	if (timeActivated)
+	{
 		var frame_time = (timestamp_2 - previousTimestamp_2) * 0.001 * timeMultipler; // base : 100 secondes réelles pour 1 an programme
 		years_passed += frame_time;
 		earth_cloud_rotation += frame_time * earth_cloud_speed;
@@ -645,19 +656,21 @@ function draw() {
 		Actualise le tremblement de
 			caméra
 	----------------------------------*/
-	if(shakeActivated && timeActivated) {
+	if (shakeActivated && timeActivated)
+	{
 		cam_randX += Math.random() / 1500.0 - 0.0005;
 		cam_randY += Math.random() / 1500.0 - 0.0005;
 		cam_randZ += Math.random() / 1500.0 - 0.0005;
 		var limit = 0.01;
-		if(cam_randX > limit)  { cam_randX = limit; }
-		if(cam_randX < -limit) { cam_randX = -limit; }
-		if(cam_randY > limit)  { cam_randY = limit; }
-		if(cam_randY < -limit) { cam_randY = -limit; }
-		if(cam_randZ > limit)  { cam_randZ = limit; }
-		if(cam_randZ < -limit) { cam_randZ = -limit; }
+		if (cam_randX > limit)  { cam_randX = limit; }
+		if (cam_randX < -limit) { cam_randX = -limit; }
+		if (cam_randY > limit)  { cam_randY = limit; }
+		if (cam_randY < -limit) { cam_randY = -limit; }
+		if (cam_randZ > limit)  { cam_randZ = limit; }
+		if (cam_randZ < -limit) { cam_randZ = -limit; }
 	}
-	else {
+	else
+	{
 		cam_randX = 0.0;
 		cam_randY = 0.0;
 		cam_randZ = 0.0;
@@ -668,14 +681,17 @@ function draw() {
 			le gyroscope
 	----------------------------------*/
 	cam_distance_multiplier_2 += (cam_distance_multiplier - cam_distance_multiplier_2) * 0.18;
-	if(gyroscopeRotationActivated && timeActivated) {
+	if (gyroscopeRotationActivated && timeActivated)
+	{
 		gyroscopeX += 0.01;
 	}
-	if(gyroscopeX >= 360) {
+	if (gyroscopeX >= 360)
+	{
 		gyroscopeX -= 360;
 	}
 	var multipler = cam_distance_multiplier_2 * 0.6;
-	if(planetSizeMultipler > 30) {
+	if (planetSizeMultipler > 30)
+	{
 		multipler = cam_distance_multiplier_2 * (planetSizeMultipler / 50.0);
 	}
 	camera.update(
@@ -712,14 +728,17 @@ function draw() {
 
 	// pré-calcul d'opacité des rayons de soleil et lens flare (pour les effacer quand proche)
 	var ray_opacity = 1.0;
-	if(planet_end == SUN && camera.getInterpolation() > 0.6) {
+	if (planet_end == SUN && camera.getInterpolation() > 0.6)
+	{
 		ray_opacity = 1.0 - ((camera.getInterpolation() - 0.6) * 5);
 	}
-	else if(planet_start == SUN && camera.getInterpolation() < 0.4) {
+	else if (planet_start == SUN && camera.getInterpolation() < 0.4)
+	{
 		ray_opacity = 1.0 - (-(camera.getInterpolation() - 0.4) * 5);
 	}
 	var distance_to_sun = Math.sqrt(cameraPos[0]*cameraPos[0]+cameraPos[1]*cameraPos[1]+cameraPos[2]*cameraPos[2]);
-	if(distance_to_sun < 100) {
+	if (distance_to_sun < 100)
+	{
 		ray_opacity *= distance_to_sun / 100;
 	}
 
@@ -727,7 +746,7 @@ function draw() {
 		Affiche la skybox
 	----------------------------------*/
 	gl.disable(gl.CULL_FACE);
-	gl.viewport(0, 0, view_width, view_height);
+	gl.viewport(0, 0, lun.width, lun.height);
 	fboFinal.bind();
 	gl.disable(gl.DEPTH_TEST);
 	gl.disable(gl.BLEND);
@@ -746,14 +765,16 @@ function draw() {
 		Effet de glow sur les planètes
 			(à l'aide de fbo1 et fbo2)
 	----------------------------------*/
-	if(glowActivated) {
+	if(glowActivated)
+	{
 		// dessin flat pour le blur
-		gl.viewport(0, 0, view_width/4.0, view_height/4.0);
+		gl.viewport(0, 0, lun.width/4.0, lun.height/4.0);
 		fbo1.bind();
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 		shaderFlat.bind();
 		ratioPlanetSize = blur_start_size_multiplier;
-		for(var planet = 0 ; planet < NB_PLANETS ; planet++) {
+		for(var planet = 0 ; planet < NB_PLANETS ; planet++)
+		{
 			gl.uniformMatrix4fv(shaderFlat.loc("u_world"), false, get_planet_world(planet));
 			gl.uniformMatrix4fv(shaderFlat.loc("u_view"), false, view);
 			gl.uniformMatrix4fv(shaderFlat.loc("u_proj"), false, proj);
@@ -762,12 +783,13 @@ function draw() {
 		}
 		ratioPlanetSize = 1.0;
 		fbo1.unbind();
-		for(var i = 0 ; i < blur_pass_number ; i++) {
+		for(var i = 0 ; i < blur_pass_number ; i++)
+		{
 			blurpass_horizontal_then_vertical(); // x1 passe de blur
 		}
 		
 		// blend le résultat devant la skybox, sans depth test
-		gl.viewport(0, 0, view_width, view_height);
+		gl.viewport(0, 0, lun.width, lun.height);
 		fboFinal.bind();
 		gl.enable(gl.BLEND);		
 		gl.disable(gl.DEPTH_TEST);
@@ -784,16 +806,18 @@ function draw() {
 			(avant d'afficher les planètes)
 	----------------------------------*/
 	gl.disable(gl.CULL_FACE);
-	if(glow2Activated) {
+	if (glow2Activated)
+	{
 		shaderGlow2.bind();
 		gl.disable(gl.DEPTH_TEST);
 		gl.enable(gl.BLEND);
 		gl.uniformMatrix4fv(shaderGlow2.loc("u_view"), false, view);
 		gl.uniformMatrix4fv(shaderGlow2.loc("u_proj"), false, proj);
-		gl.uniform1f(shaderGlow2.loc("u_width"), view_width);
-		gl.uniform1f(shaderGlow2.loc("u_height"), view_height);
+		gl.uniform1f(shaderGlow2.loc("u_width"), lun.width);
+		gl.uniform1f(shaderGlow2.loc("u_height"), lun.height);
 		texture_glow2.linkAndBind(shaderGlow2, "tex_glow2", 0);
-		for(var planet = 0 ; planet < NB_PLANETS ; planet++) {
+		for (var planet = 0 ; planet < NB_PLANETS ; planet++)
+		{
 			gl.uniformMatrix4fv(shaderGlow2.loc("u_model"), false, get_planet_world(planet));
 			gl.uniform1f(shaderGlow2.loc("u_planet_size"), radius_values[planet]);
 			texture[planet].linkAndBind(shaderGlow2, "tex_planet", 1);
@@ -801,7 +825,8 @@ function draw() {
 			//gl.drawArrays(gl.POINTS, 0, 3);
 		}
 	}
-	else {
+	else
+	{
 		shaderGlow2.bind();
 		gl.disable(gl.DEPTH_TEST);
 		gl.enable(gl.BLEND);
@@ -809,8 +834,8 @@ function draw() {
 		gl.uniformMatrix4fv(shaderGlow2.loc("u_proj"), false, proj);
 		gl.uniformMatrix4fv(shaderGlow2.loc("u_model"), false, get_planet_world(SUN));
 		gl.uniform1f(shaderGlow2.loc("u_planet_size"), radius_values[SUN]);
-		gl.uniform1f(shaderGlow2.loc("u_width"), view_width);
-		gl.uniform1f(shaderGlow2.loc("u_height"), view_height);
+		gl.uniform1f(shaderGlow2.loc("u_width"), lun.width);
+		gl.uniform1f(shaderGlow2.loc("u_height"), lun.height);
 		texture_glow2.linkAndBind(shaderGlow2, "tex_glow2", 0);
 		texture[SUN].linkAndBind(shaderGlow2, "tex_planet", 1);
 		rendererLens.drawElements(); // c'est un plan, je le réutilise
@@ -821,10 +846,12 @@ function draw() {
 	/*----------------------------------
 		Dessine les planètes
 	----------------------------------*/
-	for(var planet = 0 ; planet < NB_PLANETS ; planet++) {
+	for (var planet = 0 ; planet < NB_PLANETS ; planet++)
+	{
 		gl.disable(gl.BLEND);
 		gl.enable(gl.DEPTH_TEST);
-		if(planet == EARTH) {
+		if (planet == EARTH)
+		{
 			shaderEarth.bind();
 			texture[planet].linkAndBind(shaderEarth, "tex", 0);
 			texture_earth_clouds.linkAndBind(shaderEarth, "tex_clouds", 1);
@@ -836,7 +863,8 @@ function draw() {
 			gl.uniformMatrix4fv(shaderEarth.loc("u_proj_view"), false, proj_view);
 			gl.uniform1i(shaderEarth.loc("u_gamma"), gammaActivated);
 		}
-		else if(planet == SUN) {
+		else if (planet == SUN)
+		{
 			shaderSun.bind();
 			gl.uniform1f(shaderSun.loc("u_time"), years_passed);
 			texture[planet].linkAndBind(shaderSun, "tex", 0);
@@ -844,7 +872,8 @@ function draw() {
 			gl.uniformMatrix4fv(shaderSun.loc("u_proj_view"), false, proj_view);
 			gl.uniform1i(shaderSun.loc("u_gamma"), gammaActivated);
 		}
-		else { // toutes les autres planètes
+		else // toutes les autres planètes
+		{
 			shaderPlanet.bind();
 			texture[planet].linkAndBind(shaderPlanet, "tex", 0);
 			gl.uniformMatrix4fv(shaderPlanet.loc("u_nWorld"), false, get_planet_nworld(planet)); // matrice monde mais seulement rotations
@@ -855,7 +884,8 @@ function draw() {
 		rendererPlanet.drawElements();
 
 		// lune
-		if(planet == EARTH) {
+		if (planet == EARTH)
+		{
 			shaderPlanet.bind();
 			var model = get_moon();
 			gl.uniformMatrix4fv(shaderPlanet.loc("u_world"), false, model);
@@ -873,12 +903,13 @@ function draw() {
 				les planètes cachent les
 				rayons via le depthbuffer
 		----------------------------------*/
-		if(
+		if (
 			raysActivated && 
 			planet == SUN && 
 			!(planet_end == SUN && camera.getInterpolation() > 0.8) &&
 			!(planet_start == SUN && camera.getInterpolation() < 0.2)
-		) {
+		)
+		{
 			shaderRays.bind();
 			gl.disable(gl.DEPTH_TEST);
 			gl.enable(gl.BLEND);
@@ -886,8 +917,8 @@ function draw() {
 			gl.uniformMatrix4fv(shaderRays.loc("u_view"), false, view);
 			gl.uniformMatrix4fv(shaderRays.loc("u_proj"), false, proj);
 			gl.uniform1f(shaderRays.loc("u_time"), years_passed);
-			gl.uniform1f(shaderRays.loc("u_width"), view_width);
-			gl.uniform1f(shaderRays.loc("u_height"), view_height);
+			gl.uniform1f(shaderRays.loc("u_width"), lun.width);
+			gl.uniform1f(shaderRays.loc("u_height"), lun.height);
 			gl.uniform1f(shaderRays.loc("u_ray_opacity"), ray_opacity);
 			texture_rays.linkAndBind(shaderRays, "tex_rays", 0);
 			// c'est un plan aussi , j'utilise lens pour faire simple
@@ -951,15 +982,17 @@ function draw() {
 	// teste si le soleil est caché, et update la visibilité des lensflare et glow
 	var pixel_sun = new Uint8Array(4);
 	var proj_sun = m4.multiply_v4(proj_view, [0,0,0,1]);
-	var x = (proj_sun[0]/proj_sun[2] + 1.0) / 2.0 * view_width;
-	var y = (proj_sun[1]/proj_sun[2] + 1.0) / 2.0 * view_height;
+	var x = (proj_sun[0]/proj_sun[2] + 1.0) / 2.0 * lun.width;
+	var y = (proj_sun[1]/proj_sun[2] + 1.0) / 2.0 * lun.height;
 	gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel_sun);
 	sun_visible = true;
-	if(pixel_sun[0] < 190 && x >= 0 && x < view_width && y >= 0 && y < view_height) {
+	if (pixel_sun[0] < 190 && x >= 0 && x < lun.width && y >= 0 && y < lun.height)
+	{
 		sun_visible = false;
 		if(sun_visibility > 0.0) { sun_visibility -= 0.2; }
 	}
-	else {
+	else
+	{
 		if(sun_visibility < 1.0) { sun_visibility += 0.2; }
 	}	
 
@@ -967,7 +1000,8 @@ function draw() {
 	/*----------------------------------
 		Affiche les chemins blancs
 	----------------------------------*/
-	if(planet_path_opacity > 0.0) {
+	if(planet_path_opacity > 0.0)
+	{
 		gl.disable(gl.CULL_FACE);
 		shaderPath.bind();
 		gl.enable(gl.DEPTH_TEST);
@@ -975,7 +1009,8 @@ function draw() {
 		gl.uniformMatrix4fv(shaderPath.loc("u_view"), false, view);
 		gl.uniformMatrix4fv(shaderPath.loc("u_proj"), false, proj);
 		gl.uniform1f(shaderPath.loc("u_opacity"), planet_path_opacity * camera.doubleSmooth2(camera.getInterpolation()));
-		for(var planet = 0 ; planet < NB_PLANETS ; planet++) {
+		for (var planet = 0 ; planet < NB_PLANETS ; planet++)
+		{
 			gl.uniform1f(shaderPath.loc("u_range"), range_values[planet]);
 			gl.uniform1f(shaderPath.loc("u_revolution"), years_passed * TWO_PI / (revolution_values[planet]/365.0));
 			
@@ -1051,8 +1086,8 @@ function draw() {
 	gl.uniform1f(shaderFinal.loc("u_exposure"), exposure);
 	gl.uniform3fv(shaderFinal.loc("u_camera_pos"), cameraPos);
 	gl.uniform3fv(shaderFinal.loc("u_camera_target"), target);
-	gl.uniform1f(shaderFinal.loc("u_aspect"), view_width / view_height);
-	gl.uniform2f(shaderFinal.loc("u_window_size"), view_width, view_height);
+	gl.uniform1f(shaderFinal.loc("u_aspect"), lun.width / lun.height);
+	gl.uniform2f(shaderFinal.loc("u_window_size"), lun.width, lun.height);
 	gl.uniform1f(shaderFinal.loc("u_sun_visibility"), sun_visibility);
 	gl.uniform3fv(shaderFinal.loc("u_view_camera_target"), view_camera_target);
 	gl.uniform3fv(shaderFinal.loc("u_view_sun"), view_sun);
@@ -1066,11 +1101,12 @@ function draw() {
 		Affiche les "lens flare",
 			reflets venant du soleil
 	----------------------------------*/
-	if(
+	if (
 		lensActivated &&
 		!(planet_end == SUN && camera.getInterpolation() > 0.8) &&
 		!(planet_start == SUN && camera.getInterpolation() < 0.2)
-	) {
+	)
+	{
 		shaderLens.bind();
 		gl.disable(gl.DEPTH_TEST);
 		gl.enable(gl.BLEND);
@@ -1079,12 +1115,13 @@ function draw() {
 		gl.uniformMatrix4fv(shaderLens.loc("u_world"), false, get_planet_world(SUN));
 		gl.uniformMatrix4fv(shaderLens.loc("u_view"), false, view);
 		gl.uniformMatrix4fv(shaderLens.loc("u_proj"), false, proj);
-		gl.uniform1f(shaderLens.loc("u_width"), view_width);
-		gl.uniform1f(shaderLens.loc("u_height"), view_height);
+		gl.uniform1f(shaderLens.loc("u_width"), lun.width);
+		gl.uniform1f(shaderLens.loc("u_height"), lun.height);
 		gl.uniform1f(shaderLens.loc("u_ray_opacity"), ray_opacity);
 		gl.uniform1f(shaderLens.loc("u_sun_visibility"), sun_visibility);
 		//gl.drawArrays(gl.TRIANGLES, 0, 6 * 10);
-		for(var lens = 0 ; lens <= 10 ; lens++) {
+		for (var lens = 0 ; lens <= 10 ; lens++)
+		{
 			gl.uniform1i(shaderLens.loc("u_id"), lens);
 			texture_lens[lens].linkAndBind(shaderLens, "tex", 0);
 			rendererLens.drawElements();
@@ -1098,46 +1135,21 @@ function draw() {
 	shaderTargetIcon.bind();
 	gl.disable(gl.DEPTH_TEST);
 	gl.disable(gl.BLEND);
-	gl.uniform1f(shaderTargetIcon.loc("u_width"), view_width);
-	gl.uniform1f(shaderTargetIcon.loc("u_height"), view_height);
+	gl.uniform1f(shaderTargetIcon.loc("u_width"), lun.width);
+	gl.uniform1f(shaderTargetIcon.loc("u_height"), lun.height);
 	gl.uniform1i(shaderTargetIcon.loc("u_ismoving"), camera_is_moving);
 	gl.uniform1f(shaderTargetIcon.loc("u_target"), planet_end);
-	for(var i = 0 ; i < NB_PLANETS+1 ; i++) {
+	for (var i = 0 ; i < NB_PLANETS+1 ; i++)
+	{
 		texture_icon[i].linkAndBind(shaderTargetIcon, "tex_icon", 0);
 		gl.uniform1f(shaderTargetIcon.loc("u_id"), i); // id
 		gl.uniform1i(shaderTargetIcon.loc("u_hover"), target_icon[i]); // is hover
 		rendererTargetIcon.drawElements();
 	}
 
-	updateFps();
 	gui.update();
-	gui.textureManager.update(view_width, view_height);
+	gui.textureManager.update(lun.width, lun.height);
 	requestAnimationFrame(draw);
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	var w = view_width;
-	var h = view_height;
-	if(viewport.width !== view_width || viewport.height !== view_height) {
-		viewport.width = view_width;
-		viewport.height = view_height;
-		fbo1.resize(w/4, h/4);
-		fbo2.resize(w/4, h/4);
-		fboFinal.resize(w, h);
-		fboShadow.resize(w, h);
-		cam_aspect = view_width / view_height;
-	}
-}
-
-function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
 }
 
 /*----------------------------------
@@ -1145,14 +1157,18 @@ function updateFps() {
 		sur une icone ou pas
 		et l'active si oui
 ----------------------------------*/
-function update_target_icon(x, y) {
-	var m_x = 2.0 / view_width;
-	var m_y = 2.0 / view_height;
-	for(var i = 0 ; i < NB_PLANETS+1 ; i++) {
-		if(camera_is_moving) {
+function update_target_icon(x, y)
+{
+	var m_x = 2.0 / lun.width;
+	var m_y = 2.0 / lun.height;
+	for (var i = 0 ; i < NB_PLANETS+1 ; i++)
+	{
+		if (camera_is_moving)
+		{
 			target_icon[i] = false;
 		}
-		else {
+		else
+		{
 			target_icon[i] = (
 				(x-32) * m_x - 1.0 < 0.9 &&
 				(x+32) * m_x - 1.0 > 0.9 &&
@@ -1169,13 +1185,14 @@ function update_target_icon(x, y) {
 		et une passe verticale
 		du glow / blur.
 ----------------------------------*/
-function blurpass_horizontal_then_vertical() {
+function blurpass_horizontal_then_vertical()
+{
 	// passe horizontale
 	fbo2.bind();
 	shaderHBlur.bind();
 	fbo1.linkAndBindTexture(shaderHBlur, "tex", 0);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	gl.uniform1f(shaderHBlur.loc("u_size"), view_width);
+	gl.uniform1f(shaderHBlur.loc("u_size"), lun.width);
 	gl.uniform1f(shaderHBlur.loc("u_spacing"), blur_spacing);
 	gl.drawArrays(gl.TRIANGLES, 0, 3);
 	fbo2.unbind();
@@ -1185,7 +1202,7 @@ function blurpass_horizontal_then_vertical() {
 	shaderVBlur.bind();
 	fbo2.linkAndBindTexture(shaderVBlur, "tex", 0);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	gl.uniform1f(shaderVBlur.loc("u_size"), view_height);
+	gl.uniform1f(shaderVBlur.loc("u_size"), lun.height);
 	gl.uniform1f(shaderVBlur.loc("u_spacing"), blur_spacing);
 	gl.drawArrays(gl.TRIANGLES, 0, 3);
 	fbo1.unbind();
@@ -1194,7 +1211,8 @@ function blurpass_horizontal_then_vertical() {
 /*----------------------------------
 	Calcule la position d'une planète
 ----------------------------------*/
-function get_planet_position(planet) {
+function get_planet_position(planet)
+{
 	var distance = range_values[planet] * planetSpacing;
 	var revolution = years_passed * TWO_PI / (revolution_values[planet]/365.0);
 	return [Math.cos(revolution) * distance, 0, -Math.sin(revolution) * distance];
@@ -1203,7 +1221,8 @@ function get_planet_position(planet) {
 /*----------------------------------
 	Cible une nouvelle planète
 ----------------------------------*/
-function new_target(planet) {
+function new_target(planet)
+{
 	planet_start = planet_end;
 	planet_end = planet;
 	cam_start = camera.getTarget();
@@ -1216,7 +1235,8 @@ function new_target(planet) {
 /*----------------------------------
 	Matrice world d'une planète
 ----------------------------------*/
-function get_planet_world(planet) {
+function get_planet_world(planet)
+{
 	var pos = get_planet_position(planet);
 	var angle = years_passed * TWO_PI / (sideral_values[planet]/24.0/365.0) / planetSideralMultiplier;
 	return m4.multiplyAll([
@@ -1228,7 +1248,8 @@ function get_planet_world(planet) {
 	]);
 }
 
-function get_moon() {
+function get_moon()
+{
 	var pos = get_planet_position(EARTH);
 	var pos2 = get_planet_position(MOON);
 	var angle2 = years_passed * TWO_PI / (sideral_values[MOON]/24.0/365.0) / planetSideralMultiplier;
@@ -1246,7 +1267,8 @@ function get_moon() {
 	(comme world mais juste les rotations)
 	(c'est pour les normales)
 ----------------------------------*/
-function get_planet_nworld(planet) {
+function get_planet_nworld(planet)
+{
 	var angle = years_passed * TWO_PI / (sideral_values[planet]/24.0/365.0) / planetSideralMultiplier;
 	return m4.multiplyAll([
 		m4.zRotation(-tilt_values[planet] * DEG_TO_RAD),
@@ -1254,47 +1276,55 @@ function get_planet_nworld(planet) {
 	]);
 }
 
-function mousePress(e) 		{
+function mousePress(e)
+{
 	virtual_camera.mousePress(e.button, e.clientX, e.clientY);
 	mouseDown = true;
 	screenX = e.clientX;
 	screenY = e.clientY;
 
-	if(!camera_is_moving) {
+	if (!camera_is_moving)
+	{
 		// target
 		var hover_id = -1;
-		for(var i = 0 ; i < NB_PLANETS+1 ; i++) {
-			if(target_icon[i]) {
+		for (var i = 0 ; i < NB_PLANETS+1 ; i++)
+		{
+			if (target_icon[i])
+			{
 				hover_id = i;
 			}
 		}
-		if(hover_id >= 0) {
+		if (hover_id >= 0)
+		{
 			new_target(hover_id);
 		}
 	}
 }
 
-function mouseRelease(e) 	{
+function mouseRelease(e)
+{
 	virtual_camera.mouseRelease(e.button, e.clientX, e.clientY);
 	mouseDown = false;
 }
 
-function mouseMove(e) 		{
+function mouseMove(e)
+{
 	virtual_camera.mouseMove(e.clientX, e.clientY);
 	var x = e.clientX;
 	var y = e.clientY;
 
-	if(mouseDown && screenX != -1) {
+	if(mouseDown && screenX != -1)
+	{
 		// actualise le gyroscope
 		gyroscopeX += (x - screenX) / 1.8;
 		gyroscopeY += (screenY - y) / 1.8;
 		// vérifie les limitations du gyroscope :
 		//   - gyroscopeX est une rotation à 360° sans limites, mais on reste dans [0, 360[ pour la variable
 		//   - gyroscopeY est une rotation limitée entre 85° vers le haut et 85° vers le bas
-		if(gyroscopeX >= 360)  { gyroscopeX -= 360; }
-		if(gyroscopeX < 0)     { gyroscopeX += 360; }
-		if(gyroscopeY > 85)    { gyroscopeY = 85;   }
-		if(gyroscopeY < -85)   { gyroscopeY = -85;  }
+		if (gyroscopeX >= 360)  { gyroscopeX -= 360; }
+		if (gyroscopeX < 0)     { gyroscopeX += 360; }
+		if (gyroscopeY > 85)    { gyroscopeY = 85;   }
+		if (gyroscopeY < -85)   { gyroscopeY = -85;  }
 	}
 	screenX = x;
 	screenY = y;
@@ -1303,26 +1333,30 @@ function mouseMove(e) 		{
 }
 function keyPress(e) 		{ virtual_camera.keyPress(e.code); }
 function keyRelease(e) 		{ virtual_camera.keyRelease(e.code); }
-function mouseWheel(e) 		{
+function mouseWheel(e)
+{
 	virtual_camera.mouseWheel(e.deltaX, e.deltaY);
 	var dy = e.deltaY;
 	cam_distance_multiplier += dy * 10.0;
-	if(cam_distance_multiplier > 300) { cam_distance_multiplier = 300; }
-	if(cam_distance_multiplier < 100) { cam_distance_multiplier = 100; }
+	if (cam_distance_multiplier > 300) { cam_distance_multiplier = 300; }
+	if (cam_distance_multiplier < 100) { cam_distance_multiplier = 100; }
 }
 
-function phonePress(e) {
+function phonePress(e)
+{
 	mousePress(e.touches[0]);
 	virtual_camera.mousePress(null, e.touches[0].clientX, e.touches[0].clientY);
 }
-function phoneRelease(e) {
+function phoneRelease(e)
+{
 	mouseRelease(e.touches[0]);
 	virtual_camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY);
 }
-function phoneMove(e) {
+function phoneMove(e)
+{
 	mouseMove(e.touches[0]);
 	virtual_camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY);
 }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

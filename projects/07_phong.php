@@ -10,16 +10,15 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
 <script id="_07_v" type="shader"><?php require "shader/07.vert";?></script>
 <script id="_07_f" type="shader"><?php require "shader/07.frag";?></script>
 
-<script>
-<?php require $LUN_PATH . "variables.js";?>
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 
+<script>
 var shader = new Shader();
 var camera = new Camera();
 var object = new Obj();
@@ -30,32 +29,34 @@ var camera_rot = true;
 
 var gui = new Gui("Blinn-Phong");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-gui.button("Reload shaders", "loadShaders();");
-gui.space();
+gui.presetFPS();
 gui.checkbox("Camera rotation", camera_rot, "camera_rot");
 gui.space();
+gui.section("Light");
 gui.slider("Intensity", intensity, "intensity", 0, 16, 0.01);
 gui.slider("X", lightPos[0], "lightPos[0]", -100, 100, 0.1);
 gui.slider("Y", lightPos[1], "lightPos[1]", -100, 100, 0.1);
 gui.slider("Z", lightPos[2], "lightPos[2]", -100, 100, 0.1);
-<?php require $LUN_PATH . "camera_gui.js";?>
+gui.presetCamera(camera);
 gui.end();
 
 // --- ALL THAT IS INCLUDED IN LOADING BAR ---
 Obj.request(object, "./resources/models/", "mustang_GT.obj", "mustang_GT.mtl");
 
-function loadShaders() {
+function loadShaders()
+{
 	shader.load("07");
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
 	camera.set3rdPersonMode();	
-	camera.gyro_x = PI*1.7;
-	camera.gyro_y = -PI*0.05;
-	camera.moveInstantly(0, 0, 0);
+	camera.setYGyroMode();
+	camera.rotate(PI * 1.3, PI * 0.05);
+	camera.moveTo(0, 0, 0);
+	camera.moveInstantly();
 
 	object.load();
 	object.initRenderer(Renderer.POSITION, Renderer.NORMAL);
@@ -68,14 +69,18 @@ function init() {
 	gl.enable(gl.DEPTH_TEST);
 }
 
-function draw() {
-	resize();
-	gl.viewport(0, 0, view_width, view_height);
+function draw()
+{
+	lun.update();
+	camera.aspect = lun.width / lun.height;
+	if (camera_rot) { camera.rotate(0.001, 0); }
+	camera.update(lun.frame_time);
+	var view = camera.view_matrix;
+	var proj = camera.proj_matrix;
+	var position = camera.position;
+
+	gl.viewport(0, 0, lun.width, lun.height);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	if(camera_rot) {
-		camera.gyro_x += 0.001;
-	}
-	camera.update(view, proj, position);
 	
 	shader.bind();
 	var model = m4.multiplyAll([m4.translation(0, -0.3, 0), m4.xRotation(-90 * DEG_TO_RAD), m4.xyzScaling(0.02)]);
@@ -91,29 +96,8 @@ function draw() {
 	gl.uniform3fv(shader.loc("uLightPos"), new Float32Array(light_pos_view));
 	object.draw();
 	
-	updateFps();
 	gui.update();
 	requestAnimationFrame(draw);
-		
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width ||  viewport.height !== view_height) {
-		viewport.width = view_width;
-		viewport.height = view_height;
-	}
-	camera.aspect = view_width / view_height;
-}
-
-function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }
@@ -127,5 +111,5 @@ function phonePress(e) 		{ camera.mousePress(null, e.touches[0].clientX, e.touch
 function phoneRelease(e) 	{ camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY); }
 function phoneMove(e) 		{ camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY); }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

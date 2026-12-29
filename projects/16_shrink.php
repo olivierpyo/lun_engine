@@ -10,16 +10,15 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
 <script id="_16_shrink_v" type="shader"><?php require "shader/16_shrink.vert";?></script>
 <script id="_16_shrink_f" type="shader"><?php require "shader/16_shrink.frag";?></script>
 
-<script>
-<?php require $LUN_PATH . "variables.js";?>
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 
+<script>
 var camera = new Camera();
 var shader = new Shader();
 var car = new Obj();
@@ -29,39 +28,42 @@ var animation_speed = 1;
 
 var gui = new Gui("Shrink triangles");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-gui.button("Reload shaders", "loadShaders();");
-gui.space();
+gui.presetFPS();
 gui.slider("Animation speed", animation_speed, "animation_speed", 0, 4, 0.001);
-<?php require $LUN_PATH . "camera_gui.js";?>
+gui.presetCamera(camera);
 gui.end();
 
 // --- ALL THAT IS INCLUDED IN LOADING BAR ---
 Obj.request(car, "./resources/models/", "mustang_GT.obj", "mustang_GT.mtl");
 
-function loadShaders() {
+function loadShaders()
+{
 	shader.load("16_shrink");
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
-	camera.set3rdPersonMode();	
-	//camera.gyro_x = PI*1.7;
-	//camera.gyro_y = -PI*0.05;
-	camera.moveInstantly(0, 0, 0);
+	camera.set3rdPersonMode();
+	camera.setYGyroMode();
+	camera.moveTo(0, 0, 0);
 	camera.setDistance(1);
+	camera.moveInstantly();
 
 	car.load();
 	car.initRenderer(Renderer.POSITION, Renderer.NORMAL);
-	for(var i = 0; i < car.mesh_list.length; i++) {
+	for (var i = 0; i < car.mesh_list.length; i++)
+	{
 		var centers = [];
 		var list = car.mesh_list[i].position;
-		for(var j = 0; j < list.length; j += 9) {
+		for (var j = 0; j < list.length; j += 9)
+		{
 			var x = (list[j] + list[j+3] + list[j+6]) / 3;
 			var y = (list[j+1] + list[j+4] + list[j+7]) / 3;
 			var z = (list[j+2] + list[j+5] + list[j+8]) / 3;
-			for(var k = 0; k < 3; k++) {
+			for (var k = 0; k < 3; k++)
+			{
 				centers.push(x);
 				centers.push(y);
 				centers.push(z);
@@ -74,11 +76,17 @@ function init() {
 	gl.enable(gl.DEPTH_TEST);
 }
 
-function draw() {
-	resize();
-	gl.viewport(0, 0, view_width, view_height);
+function draw()
+{
+	lun.update();
+	camera.aspect = lun.width / lun.height;
+	camera.update(lun.frame_time);
+	var view = camera.view_matrix;
+	var proj = camera.proj_matrix;
+	var position = camera.position;
+
+	gl.viewport(0, 0, lun.width, lun.height);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	camera.update(view, proj, position);
 
 	animation += animation_speed;
 	var model = m4.multiplyAll([
@@ -94,28 +102,8 @@ function draw() {
 	//gl.uniform3f(shader.loc("u_light_pos"), 1, 0.5, 1);
 	car.draw();
 
-	updateFps();
 	gui.update();
 	requestAnimationFrame(draw);
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width || viewport.height !== view_height) {
-		viewport.width = view_width;
-		viewport.height = view_height;
-	}
-	camera.aspect = view_width / view_height;
-}
-
-function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }
@@ -129,5 +117,5 @@ function phonePress(e) 		{ camera.mousePress(null, e.touches[0].clientX, e.touch
 function phoneRelease(e) 	{ camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY); }
 function phoneMove(e) 		{ camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY); }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

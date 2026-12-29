@@ -10,7 +10,6 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
@@ -30,15 +29,16 @@
 <script id="_21_rtx4_v" type="shader"><?php require "shader/21_rtx4.vert";?></script>
 <script id="_21_rtx4_f" type="shader"><?php require "shader/21_rtx4.frag";?></script>
 
-<script>
-<?php require $LUN_PATH . "variables.js";?>
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 
+<script>
 var camera = new Camera();
 var previous_position = [0,0,0];
 
 var shader = new Shader();
 var shaders = [];
-for(var i = 1; i <= 5; i++) {
+for (var i = 1; i <= 5; i++)
+{
 	shaders[i-1] = new Shader();
 }
 var shader_skybox = new Shader();
@@ -47,8 +47,8 @@ var renderer = new Renderer();
 var renderer_skybox = new Renderer();
 var obj = new Obj();
 var texture_skybox = new TextureCubeMap();
-var fbuffer1 = new FBuffer(); //view_width, view_height, gl.RGB, gl.RGB);
-var fbuffer2 = new FBuffer(); //view_width, view_height, gl.RGB, gl.RGB);
+var fbuffer1 = new FBuffer(); //lun.width, lun.height, gl.RGB, gl.RGB);
+var fbuffer2 = new FBuffer(); //lun.width, lun.height, gl.RGB, gl.RGB);
 var active_fbuffer = 1;
 
 var spp = 1;
@@ -66,8 +66,7 @@ var mode = 4;
 
 var gui = new Gui("Ray tracing");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-//gui.button("Reload shaders", "loadShaders();");
+gui.presetFPS();
 
 gui.space();
 gui.section("Mode");
@@ -103,23 +102,10 @@ gui.sliderInt("Max bounces", bounces, "bounces", 0, 5, 1, "accumulation = 0;");
 gui.slider("Water level", waterLevel, "waterLevel", -0.1, 0.1, 0.001);
 gui.slider("Wave distorsion", wave_distorsion, "wave_distorsion", 0, 1, 0.001);
 gui.texture(fbuffer.texture, 256);*/
-
+gui.texture(fbuffer1.texture, 128);
+gui.texture(fbuffer2.texture, 128);
 gui.space();
-gui.section("Camera");
-gui.multiText([
-	"- <strong>WASD</strong> to move on XZ plan",
-	"- <strong>Space</strong> and <strong>Ctrl</strong> to move on Y axis",
-	"- Hold <strong>Shift</strong> for faster movement",
-	"- <strong>Left mouse</strong> button for gyroscope (Y oriented)",
-	"- <strong>Mouse wheel</strong> for distance (3rd person only)",
-	"- <strong>C</strong> for quick zoom",
-	"- <strong>F2</strong> to show/hide UI",
-	"- <strong>F11</strong> for navigator fullscreen"
-]);
-gui.button("Move to center", "camera.move(0, 0, 0); accumulation = 0;");
-gui.button("1st person", "camera.set1stPersonMode();", "accumulation = 0;");
-gui.button("3rd person", "camera.set3rdPersonMode();", "accumulation = 0;");
-gui.slider("fov", camera.fov, "camera.fov", 1.0, 100.0, 1, "accumulation = 0;");
+gui.presetCamera(camera);
 
 gui.end();
 
@@ -141,9 +127,9 @@ texture_skybox.load(512, [
 	"./resources/systeme_solaire/skybox/skybox_milky_way_1k.png"
 ]);*/
 
-	
 
-function select(m) {
+function select(m)
+{
 	mode = m;
 	shader = shaders[m-1];
 	accumulation = 0;
@@ -153,15 +139,18 @@ var SHADER_ID = 0;
 var SHADER_READY = false;
 var WAIT = false;
 
-function loadLargeShader(id) {
+function loadLargeShader(id)
+{
 	shaders[id].load("21_rtx" + (id+1));
 	WAIT = false;
 }
 
-function loadShaders() {
+function loadShaders()
+{
 	accumulation = 0;
 	//var t,p;
-	/*for(var i = 1; i <= 4; i++) {
+	/*for (var i = 1; i <= 4; i++)
+	{
 		t = new Date();
 		shaders[i-1].load("21_rtx" + i);
 		p = new Date();
@@ -182,165 +171,168 @@ function loadShaders() {
 	document.querySelector("#shader_warning").remove();
 }
 
-function init() {
+function init()
+{
 	camera.set3rdPersonMode();
-	camera.gyro_x = -PI/2 * 0.8;
-	camera.gyro_y = -PI*0.15;
-	camera.moveInstantly(0, 0, 0);
-	//camera.setDistance(3);
+	camera.rotate(-PI/2 * 0.8, PI*0.15);
+	camera.moveTo(0, 0, 0);
+	camera.setDistance(3);
+	camera.moveInstantly();
 
 	renderer.initFromMesh(Mesh.Plane(2, false), Renderer.POSITION, Renderer.NORMAL);
 	renderer_skybox.initFromMesh(Mesh.Cube(1), Renderer.POSITION, Renderer.TEXCOORD);
 
-    fbuffer1.init(view_width, view_height);
-	fbuffer2.init(view_width, view_height);
+    fbuffer1.init(lun.width, lun.height);
+	fbuffer2.init(lun.width, lun.height);
 
     gl.clearColor(0, 0, 0, 1);
 	gl.enable(gl.DEPTH_TEST);
 	gl.enable(gl.CULL_FACE);
-	gui.textureManager.init(); document.body.classList.toggle("hide_UI");
+	gui.textureManager.init(); //document.body.classList.toggle("hide_UI");
 }
 
-function draw() {
+function draw()
+{
+	lun.update();
 
-	if(!SHADER_READY) {
-		if(!WAIT) {
-			if(SHADER_ID < 4) {
+	if (!SHADER_READY)
+	{
+		if (!WAIT)
+		{
+			if (SHADER_ID < 4)
+			{
 				WAIT = true;
 				loadLargeShader(SHADER_ID);
 				SHADER_ID++;
 				document.querySelector("#shader_percent").innerHTML = "--- " + (SHADER_ID*25) + "% ---";
 			}
-			else {
+			else
+			{
 				loadShaders();
 				SHADER_READY = true;
 			}
 		}
 	}
-	else {
+	else
+	{
+		camera.aspect = lun.width / lun.height;
+		camera.update(lun.frame_time);
+		var view = camera.view_matrix;
+		var proj = camera.proj_matrix;
+		var position = camera.position;
 
-	resize();
-	gl.clearColor(0, 0, 0, 1);
-	fbuffer1.unbind();
-	fbuffer2.unbind();
-	gl.viewport(0, 0, view_width, view_height);
-	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	camera.update(view, proj, position);
+		fbuffer1.resize(lun.width, lun.height);
+		fbuffer2.resize(lun.width, lun.height);
 
-	/*if(position[0] != previous_position[0]
-		|| position[1] != previous_position[1]
-		|| position[2] != previous_position[2]) {
-		accumulation = 0;
-	}
-	v3.copy(previous_position, position);*/
+		gl.clearColor(0, 0, 0, 1);
+		fbuffer1.unbind();
+		fbuffer2.unbind();
+		gl.viewport(0, 0, lun.width, lun.height);
+		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-	var view_inv = m4.inverse(view);
+		/*
+		if (position[0] != previous_position[0]
+			|| position[1] != previous_position[1]
+			|| position[2] != previous_position[2])
+		{
+			accumulation = 0;
+		}
+		v3.copy(previous_position, position);
+		*/
 
-	shader_skybox.bind();
-	gl.uniformMatrix4fv(shader_skybox.loc("u_view"), false, m4.skybox(view));
-	gl.uniformMatrix4fv(shader_skybox.loc("u_proj"), false, proj);
-	texture_skybox.linkAndBind(shader_skybox, "uCubemap", 0);
-	renderer_skybox.drawElements();
+		var view_inv = m4.inverse(view);
 
-	shader.bind();
-	//Mat4 model = Mat4::translation(0, -0.2, 0);
-	//Mat4 model = Mat4::xRotation(-90 * DEG_TO_RAD) * Mat4::scaling(0.2);
-	//Mat4 model = Mat4::scaling(0.2);
-	//gl.uniformMatrix4fv(2, 1, false, model.data());
-	//gl.uniformMatrix4fv(1, 1, false, view);
-	//gl.uniformMatrix4fv(2, 1, false, proj);
+		shader_skybox.bind();
+		gl.uniformMatrix4fv(shader_skybox.loc("u_view"), false, m4.skybox(view));
+		gl.uniformMatrix4fv(shader_skybox.loc("u_proj"), false, proj);
+		texture_skybox.linkAndBind(shader_skybox, "uCubemap", 0);
+		renderer_skybox.drawElements();
 
-	gl.uniform2f(shader.loc("iResolution"), view_width, view_height);
+		shader.bind();
+		//Mat4 model = Mat4::translation(0, -0.2, 0);
+		//Mat4 model = Mat4::xRotation(-90 * DEG_TO_RAD) * Mat4::scaling(0.2);
+		//Mat4 model = Mat4::scaling(0.2);
+		//gl.uniformMatrix4fv(2, 1, false, model.data());
+		//gl.uniformMatrix4fv(1, 1, false, view);
+		//gl.uniformMatrix4fv(2, 1, false, proj);
 
-	var orig = v3.from_v4(m4.multiply_v4(view_inv, [0,0,0,1]));
-	var at = v3.from_v4(m4.multiply_v4(view_inv, [0,0,1,1]));
-	var horiz = v3.from_v4(m4.multiply_v4(view_inv, [1,0,0,1]));
-	var up = v3.from_v4(m4.multiply_v4(view_inv, [0,1,0,1]));
+		gl.uniform2f(shader.loc("iResolution"), lun.width, lun.height);
 
-	var oz = v3.normalize(v3.substract(orig, at));
-	var ox = v3.normalize(v3.substract(horiz, orig));
-	var oy = v3.normalize(v3.substract(up, orig));
+		var orig = v3.from_v4(m4.multiply_v4(view_inv, [0,0,0,1]));
+		var at = v3.from_v4(m4.multiply_v4(view_inv, [0,0,1,1]));
+		var horiz = v3.from_v4(m4.multiply_v4(view_inv, [1,0,0,1]));
+		var up = v3.from_v4(m4.multiply_v4(view_inv, [0,1,0,1]));
 
-	gl.uniform3fv(shader.loc("origin"), orig);
-	gl.uniform3fv(shader.loc("oz"), oz);
-	gl.uniform3fv(shader.loc("ox"), ox);
-	gl.uniform3fv(shader.loc("oy"), oy);
-	gl.uniform3f(shader.loc("light_pos"), 0.25, 1.125, -1);
-	gl.uniform1i(shader.loc("u_accumulation"), is_accumulation?(accumulation<0?0:accumulation):0);
-	gl.uniform1i(shader.loc("u_frame"), frame);
-	gl.uniform1f(shader.loc("u_ambient"), ambient);
-	gl.uniform1f(shader.loc("u_light_intensity"), light);
-	gl.uniform1f(shader.loc("u_reflection_roughness"), reflection_roughness);
-	gl.uniform1i(shader.loc("u_bounces"), bounces);
-	gl.uniform1f(shader.loc("u_transparency"), transparency);
-	texture_skybox.linkAndBind(shader, "TU", 0);
-	gl.uniform1i(shader.loc("u_NBR"), spp);
-	gl.uniform1f(shader.loc("u_fov"), 1.0 / (camera.cam_fov * DEG_TO_RAD));
+		var oz = v3.normalize(v3.substract(orig, at));
+		var ox = v3.normalize(v3.substract(horiz, orig));
+		var oy = v3.normalize(v3.substract(up, orig));
 
-	if(active_fbuffer == 1) {
-		fbuffer2.linkAndBindTexture(shader, "u_previous", 1);
-		fbuffer1.bind();
-	}
-	else {
-		fbuffer1.linkAndBindTexture(shader, "u_previous", 1);
-		fbuffer2.bind();
-	}
-	gl.clearColor(0, 0, 0, 1);
-	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		gl.uniform3fv(shader.loc("origin"), orig);
+		gl.uniform3fv(shader.loc("oz"), oz);
+		gl.uniform3fv(shader.loc("ox"), ox);
+		gl.uniform3fv(shader.loc("oy"), oy);
+		gl.uniform3f(shader.loc("light_pos"), 0.25, 1.125, -1);
+		gl.uniform1i(shader.loc("u_accumulation"), is_accumulation?(accumulation<0?0:accumulation):0);
+		gl.uniform1i(shader.loc("u_frame"), frame);
+		gl.uniform1f(shader.loc("u_ambient"), ambient);
+		gl.uniform1f(shader.loc("u_light_intensity"), light);
+		gl.uniform1f(shader.loc("u_reflection_roughness"), reflection_roughness);
+		gl.uniform1i(shader.loc("u_bounces"), bounces);
+		gl.uniform1f(shader.loc("u_transparency"), transparency);
+		texture_skybox.linkAndBind(shader, "TU", 0);
+		gl.uniform1i(shader.loc("u_NBR"), spp);
+		gl.uniform1f(shader.loc("u_fov"), 1.0 / (camera.cam_fov * DEG_TO_RAD));
 
-	renderer.drawElements();
+		if (active_fbuffer == 1)
+		{
+			fbuffer2.linkAndBindTexture(shader, "u_previous", 1);
+			fbuffer1.bind();
+		}
+		else
+		{
+			fbuffer1.linkAndBindTexture(shader, "u_previous", 1);
+			fbuffer2.bind();
+		}
+		gl.clearColor(0, 0, 0, 1);
+		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-	
-	fbuffer1.unbind();
-	fbuffer2.unbind();
-	gl.clearColor(0, 0, 0, 1);
-	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	shader_fullscreen.bind();
-	if(active_fbuffer == 1) {
-		fbuffer1.linkAndBindTexture(shader_fullscreen, "u_sampler_tex", 0);
-		active_fbuffer = 2;
-	}
-	else {
-		fbuffer2.linkAndBindTexture(shader_fullscreen, "u_sampler_tex", 0);
-		active_fbuffer = 1;
-	}
-	gl.drawArrays(gl.TRIANGLES, 0, 3);
-	
-	if(is_accumulation) {
-		if(!camera.key_W && !camera.key_A && !camera.key_S && !camera.key_D && !camera.key_C)
-			accumulation++;
-	}
-	else {
-		accumulation = 0;
-	}
-	frame++;
+		renderer.drawElements();
 
-	updateFps();
-	gui.update();
-	gui.textureManager.update(view_width, view_height);
+		
+		fbuffer1.unbind();
+		fbuffer2.unbind();
+		gl.clearColor(0, 0, 0, 1);
+		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		shader_fullscreen.bind();
+		if (active_fbuffer == 1)
+		{
+			fbuffer1.linkAndBindTexture(shader_fullscreen, "u_sampler_tex", 0);
+			active_fbuffer = 2;
+		}
+		else
+		{
+			fbuffer2.linkAndBindTexture(shader_fullscreen, "u_sampler_tex", 0);
+			active_fbuffer = 1;
+		}
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
+		
+		if (is_accumulation)
+		{
+			if (!camera.key_W && !camera.key_A && !camera.key_S && !camera.key_D && !camera.key_C)
+			{
+				accumulation++;
+			}
+		}
+		else
+		{
+			accumulation = 0;
+		}
+		frame++;
+
+		gui.update();
+		gui.textureManager.update(lun.width, lun.height);
 	}
 	requestAnimationFrame(draw);
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width || viewport.height !== view_height) {
-		viewport.width = view_width;
-		viewport.height = view_height;
-		fbuffer1.resize(view_width, view_height);
-		fbuffer2.resize(view_width, view_height);
-	}
-	camera.aspect = view_width / view_height;
-}
-
-function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
 }
 
 var acc_offset = -16;
@@ -356,5 +348,5 @@ function phonePress(e) 		{ camera.mousePress(null, e.touches[0].clientX, e.touch
 function phoneRelease(e) 	{ camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY); }
 function phoneMove(e) 		{ camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY); accumulation = acc_offset; }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

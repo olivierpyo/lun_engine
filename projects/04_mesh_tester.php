@@ -10,15 +10,15 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
 <script id="_04_mesh_v" type="shader"><?php require "shader/04_mesh.vert";?></script>
 <script id="_04_mesh_f" type="shader"><?php require "shader/04_mesh.frag";?></script>
 
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
+
 <script>
-<?php require $LUN_PATH . "variables.js";?>
 
 var shader = new Shader();
 var camera = new Camera();
@@ -49,9 +49,7 @@ var TBN_length = 0.6;
 
 var gui = new Gui("Mesh tester");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-gui.button("Reload shaders", "loadShaders();");
-gui.space();
+gui.presetFPS();
 gui.slider("F-texture", texture_visibility, "texture_visibility", 0, 1, 0.005);
 gui.space();
 gui.text("TBN : Tangent / Bitangent / Normal");
@@ -97,7 +95,7 @@ gui.sliderInt("V", moebius_v, "moebius_v", 3, 64, 1, "updateMoebius();");
 gui.slider("Diameter", moebius_diameter, "moebius_diameter", 0.1, 2, 0.001, "updateMoebius();");
 gui.slider("Width", moebius_width, "moebius_width", 0.1, 2, 0.001, "updateMoebius();");
 gui.text("(Always facing Y)");
-<?php require $LUN_PATH . "camera_gui.js";?>
+gui.presetCamera(camera);
 gui.end();
 
 // --- ALL THAT IS INCLUDED IN LOADING BAR ---
@@ -105,18 +103,23 @@ gui.end();
 f_texture.load("resources/textures/f-texture.png");
 //f_texture.load("resources/textures/gems_003/Crystal_003_COLOR.png");
 
-function loadShaders() {
+function loadShaders()
+{
 	shader.load("04_mesh");
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
 	camera.set3rdPersonMode();
-	camera.moveInstantly(0, 0, 0);
+	camera.setYGyroMode();
+	camera.moveTo(0, 0, 0);
+	camera.moveInstantly();
 	updateSelection();
 
-	for(var i = 0; i < 3; i++) {
+	for(var i = 0; i < 3; i++)
+	{
 		renderer_cube[i] = new Renderer();
 		renderer_cornell_box[i] = new Renderer();
 		renderer_sphere[i] = new Renderer();
@@ -156,18 +159,22 @@ function init() {
 	gl.enable(gl.DEPTH_TEST);
 }
 
-function updateSelection() {
-	if(cam_selection < -1) { cam_selection = NB_OBJ-1; }
-	if(cam_selection > NB_OBJ-1) { cam_selection = -1; }
-	if(cam_selection == -1) {
-		camera.move(NB_OBJ * 1.2, 0, NB_OBJ * 1.2);
+function updateSelection()
+{
+	if (cam_selection < -1) { cam_selection = NB_OBJ-1; }
+	if (cam_selection > NB_OBJ-1) { cam_selection = -1; }
+	if (cam_selection == -1)
+	{
+		camera.moveTo(NB_OBJ * 1.2, 0, NB_OBJ * 1.2);
 	}
-	else {
-		camera.move(cam_selection * SPACING, 0, 0);
+	else
+	{
+		camera.moveTo(cam_selection * SPACING, 0, 0);
 	}
 }
 
-function updateSphere() {
+function updateSphere()
+{
 	var mesh1 = Mesh.Sphere(sphere_h, sphere_v, sphere_size);
 	var mesh2 = Mesh.Sphere(sphere_h, sphere_v, sphere_size);
 	var mesh3 = Mesh.Sphere(sphere_h, sphere_v, sphere_size);
@@ -178,7 +185,8 @@ function updateSphere() {
 	renderer_sphere[2].initAllFromMesh(mesh3);
 }
 
-function updateGrid() {
+function updateGrid()
+{
 	var mesh1 = Mesh.Grid(grid_h, grid_v, 1, grid_dir);
 	var mesh2 = Mesh.Grid(grid_h, grid_v, 1, grid_dir);
 	var mesh3 = Mesh.Grid(grid_h, grid_v, 1, grid_dir);
@@ -189,7 +197,8 @@ function updateGrid() {
 	renderer_grid[2].initAllFromMesh(mesh3);
 }
 
-function updateTorus() {
+function updateTorus()
+{
 	var mesh1 = Mesh.Torus(torus_h, torus_v, torus_size, torus_diameter_v, torus_dir);
 	var mesh2 = Mesh.Torus(torus_h, torus_v, torus_size, torus_diameter_v, torus_dir);
 	var mesh3 = Mesh.Torus(torus_h, torus_v, torus_size, torus_diameter_v, torus_dir);
@@ -200,7 +209,8 @@ function updateTorus() {
 	renderer_torus[2].initAllFromMesh(mesh3);
 }
 
-function updatePlane() {
+function updatePlane()
+{
 	var mesh1 = Mesh.Plane(1, plane_dir);
 	var mesh2 = Mesh.Plane(1, plane_dir);
 	var mesh3 = Mesh.Plane(1, plane_dir);
@@ -211,7 +221,8 @@ function updatePlane() {
 	renderer_plane[2].initAllFromMesh(mesh3);
 }
 
-function updateCylinder() {
+function updateCylinder()
+{
 	var mesh1 = Mesh.Cylinder(cylinder_v, cylinder_size, cylinder_diameter_v);
 	var mesh2 = Mesh.Cylinder(cylinder_v, cylinder_size, cylinder_diameter_v);
 	var mesh3 = Mesh.Cylinder(cylinder_v, cylinder_size, cylinder_diameter_v);
@@ -222,7 +233,8 @@ function updateCylinder() {
 	renderer_cylinder[2].initAllFromMesh(mesh3);
 }
 
-function updateMoebius() {
+function updateMoebius()
+{
 	var mesh1 = Mesh.Moebius(moebius_h, moebius_v, moebius_diameter, moebius_width);
 	var mesh2 = Mesh.Moebius(moebius_h, moebius_v, moebius_diameter, moebius_width);
 	var mesh3 = Mesh.Moebius(moebius_h, moebius_v, moebius_diameter, moebius_width);
@@ -233,11 +245,17 @@ function updateMoebius() {
 	renderer_moebius[2].initAllFromMesh(mesh3);
 }
 
-function draw() {
-	resize();
-	gl.viewport(0, 0, view_width, view_height);
+function draw()
+{
+	lun.update();
+	camera.aspect = lun.width / lun.height;
+	camera.update(lun.frame_time);
+	var view = camera.view_matrix;
+	var proj = camera.proj_matrix;
+	var position = camera.position;
+
+	gl.viewport(0, 0, lun.width, lun.height);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	camera.update(view, proj, position);
 
 	var model_plane = m4.translation(0, 0, 0);
 	var model_grid = m4.translation(SPACING * 1, 0, 0);
@@ -248,16 +266,20 @@ function draw() {
 	var model_cylinder = m4.translation(SPACING * 6, 0, 0);
 	var model_moebius = m4.translation(SPACING * 7, 0, 0);
 	
-	if(is_animated) {
+	if (is_animated)
+	{
 		animation += parseFloat(animation_speed);
-		if(animation > 180) { animation -= 360; }
-		if(animation < -180) { animation += 360; }
+		if (animation > 180) { animation -= 360; }
+		if (animation < -180) { animation += 360; }
 	}
-	else {
-		if(animation > 0.05 || animation < -0.05) {
+	else
+	{
+		if (animation > 0.05 || animation < -0.05)
+		{
 			animation = animation * 0.9;
 		}
-		else {
+		else
+		{
 			animation = 0;
 		}
 
@@ -336,36 +358,18 @@ function draw() {
 	gl.uniformMatrix4fv(shader.loc("u_world"), false, new Float32Array(model_moebius));
 	renderer_moebius[2].draw(gl.LINES);
 
-	updateFps();
 	gui.update();
 	requestAnimationFrame(draw);
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width ||  viewport.height !== view_height) {
-		viewport.width = view_width;
-		viewport.height = view_height;
-	}
-	camera.aspect = view_width / view_height;
-}
-
-function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }
 function mouseRelease(e) 	{ camera.mouseRelease(e.button, e.clientX, e.clientY); }
 function mouseMove(e) 		{ camera.mouseMove(e.clientX, e.clientY); }
-function keyPress(e) {
+function keyPress(e)
+{
 	camera.keyPress(e.code);
-	switch(e.key) {
+	switch (e.key)
+	{
 		case "ArrowRight": cam_selection++; updateSelection(); break;
 		case "ArrowLeft": cam_selection--; updateSelection(); break;
 		default: break;
@@ -378,5 +382,5 @@ function phonePress(e) 		{ camera.mousePress(null, e.touches[0].clientX, e.touch
 function phoneRelease(e) 	{ camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY); }
 function phoneMove(e) 		{ camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY); }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

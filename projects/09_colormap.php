@@ -10,7 +10,6 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
@@ -19,9 +18,9 @@
 <script id="_09_sky_v" type="shader"><?php require "shader/09_sky.vert";?></script>
 <script id="_09_sky_f" type="shader"><?php require "shader/09_sky.frag";?></script>
 
-<script>
-<?php require $LUN_PATH . "variables.js";?>
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 
+<script>
 var shader = new Shader();
 var camera = new Camera();
 var renderer = new Renderer();
@@ -38,31 +37,33 @@ var color_map_data;
 
 var gui = new Gui("ColorMap");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-gui.button("Reload shaders", "loadShaders();");
-gui.space();
+gui.presetFPS();
 gui.slider("Height", height_intensity, "height_intensity", 0, 3, 0.001);
 gui.space();
 gui.slider("Light intensity", intensity, "intensity", 0, 2, 0.001);
-<?php require $LUN_PATH . "camera_gui.js";?>
+gui.presetCamera(camera);
 gui.end();
 
 // --- ALL THAT IS INCLUDED IN LOADING BAR ---
 texture.load("resources/textures/IcelandHeightmap.png");
 texture_rock.load("resources/textures/rock.png");
 
-function loadShaders() {
+function loadShaders()
+{
 	shader.load("09");
 	shader_sky.load("09_sky");
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
 	camera.set3rdPersonMode();	
-	//camera.gyro_x = PI*1.7;
-	camera.gyro_y = -PI*0.45;
-	camera.moveInstantly(0, 0, 0);
+	camera.setYGyroMode();
+	camera.setDistance(2);
+	camera.rotate(0, PI*0.45);
+	camera.moveTo(0, 0, 0);
+	camera.moveInstantly();
 
 	renderer.initFromMesh(Mesh.Grid(255, 255, 4, true), Renderer.POSITION, Renderer.TEXCOORD);
 
@@ -330,13 +331,18 @@ function init() {
     gl.enable(gl.DEPTH_TEST);
 }
 
-function draw() {
-	resize();
+function draw()
+{
+	lun.update();
+	camera.aspect = lun.width / lun.height;
+	camera.update(lun.frame_time);
+	var view = camera.view_matrix;
+	var proj = camera.proj_matrix;
+	var position = camera.position;
+
 	gl.clearColor(0, 0.6372549 * intensity, 0.88823529 * intensity, 1.0);
-	gl.viewport(0, 0, view_width, view_height);
+	gl.viewport(0, 0, lun.width, lun.height);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	if(camera.gyro_y > 0.0) { camera.gyro_y = 0.0; }
-	camera.update(view, proj, position);
 
 	shader_sky.bind();
 	gl.disable(gl.DEPTH_TEST);
@@ -359,28 +365,8 @@ function draw() {
 	//console.log(color_map);
 	renderer.drawElements();
 	
-	updateFps();
 	gui.update();
 	requestAnimationFrame(draw);		
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width ||  viewport.height !== view_height) {
-		viewport.width = view_width;
-		viewport.height = view_height;
-	}
-	camera.aspect = view_width / view_height;
-}
-
-function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }
@@ -394,5 +380,5 @@ function phonePress(e) 		{ camera.mousePress(null, e.touches[0].clientX, e.touch
 function phoneRelease(e) 	{ camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY); }
 function phoneMove(e) 		{ camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY); }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

@@ -10,7 +10,6 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
@@ -21,8 +20,9 @@
 <script id="_12_fullscreen_v" type="shader"><?php require "shader/12_fullscreen.vert";?></script>
 <script id="_12_fullscreen_f" type="shader"><?php require "shader/12_fullscreen.frag";?></script>
 
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
+
 <script>
-<?php require $LUN_PATH . "variables.js";?>
 gl.getExtension("EXT_color_buffer_float");
 
 var camera = new Camera();
@@ -31,7 +31,7 @@ var shader_classic = new Shader();
 var shader_fullscreen = new Shader();
 var renderer = new Renderer();
 var gbuffer = new GBuffer();
-gbuffer.init(view_width, view_height, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, gl.CLAMP_TO_EDGE);
+gbuffer.init(lun.width, lun.height, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, gl.CLAMP_TO_EDGE);
 
 //var light_pos = [];
 //var light_color = [];
@@ -57,9 +57,7 @@ var is_light_animation = true;
 
 var gui = new Gui("Deferred shading");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-gui.button("Reload shaders", "loadShaders();");
-gui.space();
+gui.presetFPS();
 gui.section("Cubes");
 gui.checkbox("Animation", is_animated, "is_animated");
 gui.sliderInt("Instances", nb_cubes_per_line, "nb_cubes_per_line", 1, 30, 1, "updateCubes();");
@@ -78,20 +76,23 @@ gui.multiText(["0: Position","1: Normal","2: Albedo"]);
 gui.texture(gbuffer.position, 128);
 gui.texture(gbuffer.normal, 128);
 gui.texture(gbuffer.albedo, 128);
-<?php require $LUN_PATH . "camera_gui.js";?>
+gui.presetCamera(camera);
 gui.end();
 
-function loadShaders() {
+function loadShaders()
+{
 	shader.load("12_forward");
 	shader_classic.load("12_classic");
 	shader_fullscreen.load("12_fullscreen");
 }
 
-function getRandomMinMax(min, max) {
+function getRandomMinMax(min, max)
+{
 	return min + (Math.random() * (max - min));
 }
 
-function updateLights() { // create new set of lights, completely
+function updateLights() // create new set of lights, completely
+{
 	for(var i = 0; i < nb_lights_max; i++) {
 		for(var j = 0; j < 3; j++) {
 			var id = i * 3 + j;
@@ -105,7 +106,8 @@ function updateLights() { // create new set of lights, completely
 	computeLights();
 }
 
-function nextLights() { // at end of animation we create next "keyframes"
+function nextLights() // at end of animation we create next "keyframes"
+{
 	for(var i = 0; i < nb_lights_max; i++) {
 		for(var j = 0; j < 3; j++) {
 			var id = i * 3 + j;
@@ -117,14 +119,16 @@ function nextLights() { // at end of animation we create next "keyframes"
 	}
 }
 
-function computeLights() { // compute mix between light 1 and 2 (animation)
+function computeLights() // compute mix between light 1 and 2 (animation)
+{
 	for(var i = 0; i < nb_lights_max * 3; i++) {
 		lum_pos[i] = lum_pos1[i]*(1-light_animation) + lum_pos2[i]*light_animation;
 		lum_color[i] = lum_color1[i]*(1-light_animation) + lum_color2[i]*light_animation;
 	}
 }
 
-function updateCubes() {
+function updateCubes()
+{
 	var id = 0, test = 0;
 	nb_instances = nb_cubes_per_line * nb_cubes_per_line * nb_cubes_per_line;
 	for(var i = 0; i < nb_cubes_per_line; i++) {
@@ -171,14 +175,16 @@ function updateCubes() {
     renderer.addInstancedAttrib3f(2, cubes_centers, 1);
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
-	camera.set3rdPersonMode();	
-	//camera.gyro_x = PI*1.7;
-	//camera.gyro_y = -PI*0.05;
-	camera.moveInstantly(0, 0, 0);
+	camera.set3rdPersonMode();
+	camera.setFreeGyroMode();
+	camera.rotate(PI*1.7, PI*0.05);
+	camera.moveTo(0, 0, 0);
 	camera.setDistance(2.5);
+	camera.moveInstantly();
 
 	updateCubes();
 	updateLights();
@@ -190,28 +196,40 @@ function init() {
 	gui.textureManager.init();
 }
 
-function draw() {
-	resize();
-	gl.viewport(0, 0, view_width, view_height);
-	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	camera.update(view, proj, position);
+function draw()
+{
+	lun.update();
+	camera.aspect = lun.width / lun.height;
+	camera.update(lun.frame_time);
+	var view = camera.view_matrix;
+	var proj = camera.proj_matrix;
+	var position = camera.position;
 
-	if(is_light_animation) {
+	gbuffer.resize(lun.width, lun.height);
+
+	gl.viewport(0, 0, lun.width, lun.height);
+	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+	if(is_light_animation)
+	{
 		light_animation += light_animation_speed;
-		if(light_animation > 1.0) {
+		if(light_animation > 1.0)
+		{
 			light_animation -= 1.0;
 			nextLights();
 		}
 		computeLights();
 	}
 
-	if(is_animated) {
+	if (is_animated)
+	{
 		rotation = v3.add(rotation, [0.2, 0.5, 0.3]);
 		if(rotation[0] > 180) { rotation[0] -= 360; }
 		if(rotation[1] > 180) { rotation[1] -= 360; }
 		if(rotation[2] > 180) { rotation[2] -= 360; }
 	}
-	else {
+	else
+	{
 		rotation = v3.multiply(rotation, [0.9, 0.9, 0.9]);
 	}
 	var model = m4.multiplyAll([
@@ -220,7 +238,8 @@ function draw() {
 		m4.yRotation(rotation[2] * DEG_TO_RAD)
 	]);
 
-	if(is_gbuffer) {
+	if (is_gbuffer)
+	{
 		gl.clearColor(0.0, 0.0, 0.0, 1);
 		gbuffer.bind();
 		shader.bind();
@@ -247,7 +266,8 @@ function draw() {
 		gl.uniform3fv(shader_fullscreen.loc("col_lum"), lum_color);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
-	else {
+	else
+	{
 		gl.clearColor(0.1, 0.1, 0.1, 1);
 		gbuffer.unbind();
 		shader_classic.bind();
@@ -271,30 +291,9 @@ function draw() {
 		renderer.drawElementsInstanced();
 	}
 
-	updateFps();
 	gui.update();
-	gui.textureManager.update(view_width, view_height);
+	gui.textureManager.update(lun.width, lun.height);
 	requestAnimationFrame(draw);
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width || viewport.height !== view_height) {
-		gbuffer.resize(view_width, view_height);
-		viewport.width = view_width;
-		viewport.height = view_height;
-	}
-	camera.aspect = view_width / view_height;
-}
-
-function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }
@@ -308,5 +307,5 @@ function phonePress(e) 		{ camera.mousePress(null, e.touches[0].clientX, e.touch
 function phoneRelease(e) 	{ camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY); }
 function phoneMove(e) 		{ camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY); }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

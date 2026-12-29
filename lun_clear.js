@@ -159,6 +159,10 @@ class Camera {
 			this.rotation = quat.multiply(this.rotation, quat.axisRotation(this.azimuth, [0, 1, 0]));
 		}
 	}
+	setDistance(x)
+	{
+		this.distance = x;
+	}
 	moveInstantly() {
 		v3.copy(this.displayed_player, this.player);
 		v4.copy(this.displayed_rotation, this.rotation);
@@ -1243,7 +1247,7 @@ class Texture2D {
 		type = type || gl.UNSIGNED_BYTE;
 		filter_param = filter_param || gl.LINEAR;
 		wrap_param = wrap_param || gl.MIRRORED_REPEAT;
-		TEXTURES_TO_LOAD[0]++;
+		lun.TEXTURES_TO_LOAD[0]++;
 		this.texture = gl.createTexture();
 		this.bind();
 		// Fill the texture with a 1x1 pixel.
@@ -1255,7 +1259,7 @@ class Texture2D {
 		img.src = src;
 		img.gl = gl;
 		img.texture = this.texture;
-		img.to_load = TEXTURES_TO_LOAD;
+		img.to_load = lun.TEXTURES_TO_LOAD;
 		img.addEventListener('load', function(e) {
 			var gl = e.currentTarget.gl;
 			var to_load = e.currentTarget.to_load;
@@ -1266,7 +1270,7 @@ class Texture2D {
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter_param);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter_param);
 			gl.generateMipmap(gl.TEXTURE_2D);
-			if(DEBUG){console.log(src + " --- OK")}
+			if (lun.DEBUG) {console.log(src + " --- OK")}
 			to_load[0]--;
 		});
 	}
@@ -1305,11 +1309,14 @@ class Texture2D {
 		this.unbind();
 	}
 	resize(w, h) {
-		this.width = w;
-		this.height = h;
-		this.bind();
-		gl.texImage2D(gl.TEXTURE_2D, 0, this.internal_format, w, h, 0, this.format, this.type, null);
-		this.unbind();
+		if (this.width != w || this.height != h)
+		{
+			this.width = w;
+			this.height = h;
+			this.bind();
+			gl.texImage2D(gl.TEXTURE_2D, 0, this.internal_format, w, h, 0, this.format, this.type, null);
+			this.unbind();
+		}
 	}
 	bind() {
 		gl.bindTexture(gl.TEXTURE_2D, this.texture);
@@ -1345,7 +1352,7 @@ class TextureCubeMap {
 			{ target: gl.TEXTURE_CUBE_MAP_NEGATIVE_Z, url: files[4], }, // Z is reverse in webgl
 			{ target: gl.TEXTURE_CUBE_MAP_POSITIVE_Z, url: files[5], }, //
 		].forEach((f) => {
-			TEXTURES_TO_LOAD[0]++;
+			lun.TEXTURES_TO_LOAD[0]++;
 			const {target, url} = f;
 			// setup each face so it's immediately renderable
 			// we also fill texture (with [255,255,255,255]) to prevent firefox warnings (but we lose a bit of time)			
@@ -1358,7 +1365,7 @@ class TextureCubeMap {
 			img.src = url;
 			img.gl = gl;
 			img.texture = this.texture;
-			img.to_load = TEXTURES_TO_LOAD;
+			img.to_load = lun.TEXTURES_TO_LOAD;
 			img.addEventListener('load', function(e) {
 				var gl = e.currentTarget.gl;
 				var to_load = e.currentTarget.to_load;
@@ -1370,7 +1377,7 @@ class TextureCubeMap {
 				gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);*/
 				//gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
 				to_load[0]--;
-				if(DEBUG){console.log(url + " --- OK")}
+				if (lun.DEBUG) {console.log(url + " --- OK")}
 			});
 		});
 		gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
@@ -1543,3 +1550,82 @@ class GBuffer {
 		return this.FBO;
 	}
 }
+
+const lun = {
+	start()
+	{
+		var max_textures = lun.TEXTURES_TO_LOAD[0];
+		var max_files = lun.FILES_TO_LOAD[0];
+		var max_all = max_textures + max_files;
+
+		const loading_bar = document.querySelector("#bar");
+		const loading_img = document.querySelector("#loading");
+
+		if (max_all > 0)
+		{
+			if (lun.DEBUG) { console.log("Files to load : " + (lun.TEXTURES_TO_LOAD[0] + lun.FILES_TO_LOAD[0])) }
+			loading_img.style.opacity = 1;
+			loading_bar.style.opacity = 1;
+		}
+		else
+		{
+			loading_img.style.opacity = 0;
+			loading_bar.style.opacity = 0;
+		}
+		document.querySelector(".gui").style.opacity = 0;
+
+		function loading() {
+			if(lun.TEXTURES_TO_LOAD[0] + lun.FILES_TO_LOAD[0] > 0)
+			{
+				//console.log(lun.TEXTURES_TO_LOAD[0] + lun.FILES_TO_LOAD[0]);
+				var percent = Math.floor((max_all - lun.TEXTURES_TO_LOAD[0] - lun.FILES_TO_LOAD[0]) / max_all * 100);
+				loading_bar.children[0].style.width = percent + "%";
+				requestAnimationFrame(loading);
+			}
+			else
+			{
+				loading_bar.children[0].style.width = "100%";
+				loading_img.style.opacity = 0;
+				loading_bar.style.opacity = 0;
+				setTimeout(function() { 
+					loading_img.style.display = "none";
+					loading_bar.style.display = "none";
+				}, 300);
+				document.querySelector(".gui").style.opacity = 1;
+				requestAnimationFrame(main);
+			}
+		}
+
+		function main() {
+			init();
+			draw();
+		}
+
+		requestAnimationFrame(loading);
+	},
+	update()
+	{
+		// Update fps and frame_time
+		var t = Date.now();
+		lun.frame_time = (t - lun.timestamp) / 1000.0;
+		if (lun.frame_time > 1) { lun.frame_time = 1; }
+		lun.fps = parseInt(1.0 / lun.frame_time);
+		lun.timestamp = t;
+
+		// Resize width and height to main viewport
+		lun.width = viewport.clientWidth;
+		lun.height = viewport.clientHeight;
+		if(viewport.width !== lun.width || viewport.height !== lun.height) {
+			viewport.width = lun.width;
+			viewport.height = lun.height;
+		}
+	},
+	width: 1920,
+	height: 1080,
+	timestamp: Date.now(),
+	fps: 0,
+	frame_time: 0,
+	TEXTURES_TO_LOAD: [0],
+	FILES_TO_LOAD: [0],
+	DEBUG: false,
+};

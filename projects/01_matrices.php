@@ -10,16 +10,15 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
 <script id="_01_v" type="shader"><?php require "shader/01.vert";?></script>
 <script id="_01_f" type="shader"><?php require "shader/01.frag";?></script>
 
-<script>
-<?php require $LUN_PATH . "variables.js";?>
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 
+<script>
 var shader = new Shader();
 var renderer = new Renderer();
 var color = [0.5, 0.65, 1];
@@ -29,8 +28,7 @@ var scale = 4;
 
 var gui = new Gui("Matrices");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-gui.button("Reload shaders", "loadShaders();");
+gui.presetFPS();
 gui.slider("Red", color[0], "color[0]", 0, 1, 0.01);
 gui.slider("Green", color[1], "color[1]", 0, 1, 0.01);
 gui.slider("Blue", color[2], "color[2]", 0, 1, 0.01);
@@ -43,24 +41,26 @@ gui.slider("Transformation Z", transformation[2], "transformation[2]", -2, 2, 0.
 gui.slider("Scale", scale, "scale", 0, 4, 0.01);
 gui.end();
 
-function loadShaders() {
+function loadShaders()
+{
 	shader.load("01");
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
 	var position = new Float32Array([
-		-0.5, -0.5,
-		0.5, -0.5,
-		-0.5, 0.5,
-		0.5, -0.5,
-		0.5, 0.5,
-		-0.5, 0.5
+		-0.5, -0.5, 0.0,
+		0.5, -0.5, 0.0,
+		-0.5, 0.5, 0.0,
+		0.5, -0.5, 0.0,
+		0.5, 0.5, 0.0,
+		-0.5, 0.5, 0.0
 	]);
 
 	renderer.init(6);
-	renderer.addAttrib2f(0, position);
+	renderer.addAttrib3f(0, position);
 
     gl.clearColor(0.1, 0.1, 0.1, 1);
 	gl.enable(gl.CULL_FACE);
@@ -68,9 +68,11 @@ function init() {
 	gl.frontFace(gl.CW);
 }
 
-function draw() {
-	resize();
-	gl.viewport(0, 0, view_width, view_height);
+function draw()
+{
+	lun.update();
+
+	gl.viewport(0, 0, lun.width, lun.height);
 	gl.clear(gl.COLOR_BUFFER_BIT);
 	gl.enable(gl.PROGRAM_POINT_SIZE);
 
@@ -92,27 +94,8 @@ function draw() {
 
 	renderer.draw();
 
-	updateFps();
 	gui.update();
 	requestAnimationFrame(draw);
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width ||  viewport.height !== view_height) {
-		viewport.width = view_width;
-		viewport.height = view_height;
-	}
-}
-
-function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
 }
 
 function mousePress(e) 		{}
@@ -126,5 +109,5 @@ function phonePress(e) 		{}
 function phoneRelease(e) 	{}
 function phoneMove(e) 		{}
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

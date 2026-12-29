@@ -10,16 +10,15 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
 <script id="_05_v" type="shader"><?php require "shader/05.vert";?></script>
 <script id="_05_f" type="shader"><?php require "shader/05.frag";?></script>
 
-<script>
-<?php require $LUN_PATH . "variables.js";?>
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 
+<script>
 var shader = new Shader();
 var renderer = new Renderer();
 var camera = new Camera();
@@ -30,23 +29,24 @@ var animation = 0;
 
 var gui = new Gui("Waves");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-gui.button("Reload shaders", "loadShaders();");
-gui.space();
+gui.presetFPS();
 gui.sliderInt("#Vertices", nbVertices, "nbVertices", 2, 256, 1);
 gui.sliderInt("#Instances", nbInstances, "nbInstances", 3, 16, 1);
-<?php require $LUN_PATH . "camera_gui.js";?>
+gui.presetCamera(camera);
 gui.end();
 
-function loadShaders() {
+function loadShaders()
+{
 	shader.load("05");
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
 	camera.set3rdPersonMode();
-	camera.moveInstantly(0, 0, 0);
+	camera.moveTo(0, 0, 0);
+	camera.moveInstantly();
 
 	renderer.initFromMesh(Mesh.None(), Renderer.POSITION);
 
@@ -54,11 +54,18 @@ function init() {
 	gl.enable(gl.DEPTH_TEST);
 }
 
-function draw() {
-	resize();
-	gl.viewport(0, 0, view_width, view_height);
+function draw()
+{
+	lun.update();
+	camera.aspect = lun.width / lun.height;
+	camera.update(lun.frame_time);
+	var view = camera.view_matrix;
+	var proj = camera.proj_matrix;
+	var position = camera.position;
+
+	gl.viewport(0, 0, lun.width, lun.height);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	camera.update(view, proj, position);
+
 	animation++;
 	
 	shader.bind();
@@ -71,28 +78,8 @@ function draw() {
 	renderer.bind();
 	gl.drawArraysInstanced(gl.LINE_STRIP, 0, nbVertices, nbInstances);
 	
-	updateFps();
 	gui.update();
 	requestAnimationFrame(draw);
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width ||  viewport.height !== view_height) {
-		viewport.width = view_width;
-		viewport.height = view_height;
-	}
-	camera.aspect = view_width / view_height;
-}
-
-function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }
@@ -106,5 +93,5 @@ function phonePress(e) 		{ camera.mousePress(null, e.touches[0].clientX, e.touch
 function phoneRelease(e) 	{ camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY); }
 function phoneMove(e) 		{ camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY); }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

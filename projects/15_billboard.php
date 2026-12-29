@@ -10,7 +10,6 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
@@ -19,9 +18,9 @@
 <script id="_15_billboard_v" type="shader"><?php require "shader/15_billboard.vert";?></script>
 <script id="_15_billboard_f" type="shader"><?php require "shader/15_billboard.frag";?></script>
 
-<script>
-<?php require $LUN_PATH . "variables.js";?>
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 
+<script>
 var camera = new Camera();
 var shader_landscape = new Shader();
 var shader_billboard = new Shader();
@@ -37,31 +36,31 @@ var tree_size = 1.0;
 
 var gui = new Gui("Billboard");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-gui.button("Reload shaders", "loadShaders();");
-gui.space();
+gui.presetFPS();
 gui.checkbox("Animation", is_animation, "is_animation");
 gui.slider("Tree size", tree_size, "tree_size", 0.5, 2, 0.001);
-<?php require $LUN_PATH . "camera_gui.js";?>
+gui.presetCamera(camera);
 gui.end();
 
 // --- ALL THAT IS INCLUDED IN LOADING BAR ---
 tex_grass.load("resources/textures/grass.jpg");
 tex_tree.load("resources/textures/tree.png");
 
-function loadShaders() {
+function loadShaders()
+{
 	shader_landscape.load("15_landscape");
 	shader_billboard.load("15_billboard");
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
-	camera.set3rdPersonMode();	
-	//camera.gyro_x = PI*1.7;
-	//camera.gyro_y = -PI*0.05;
-	camera.moveInstantly(0, 0, 0);
+	camera.set3rdPersonMode();
+	camera.setYGyroMode();
+	camera.moveTo(0, 0, 0);
 	camera.setDistance(3);
+	camera.moveInstantly();
 
 	renderer_landscape.initFromMesh(
 		Mesh.Grid(1, 1, 2, true),
@@ -114,13 +113,20 @@ function init() {
 	gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 }
 
-function draw() {
-	resize();
-	gl.viewport(0, 0, view_width, view_height);
-	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	camera.update(view, proj, position);
+function draw()
+{
+	lun.update();
+	camera.aspect = lun.width / lun.height;
+	camera.update(lun.frame_time);
+	var view = camera.view_matrix;
+	var proj = camera.proj_matrix;
+	var position = camera.position;
 
-	if(is_animation) {
+	gl.viewport(0, 0, lun.width, lun.height);
+	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+	if(is_animation)
+	{
 		animation++;
 	}
 	rot = (rot * 7 + (20 + 95 * Math.sin(animation / 100) * DEG_TO_RAD)) / 8.0;
@@ -154,28 +160,8 @@ function draw() {
 	tex_tree.linkAndBind(shader_billboard, "u_sampler_tree", 0);
 	renderer_billboard.drawElements();
 
-	updateFps();
 	gui.update();
 	requestAnimationFrame(draw);
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width || viewport.height !== view_height) {
-		viewport.width = view_width;
-		viewport.height = view_height;
-	}
-	camera.aspect = view_width / view_height;
-}
-
-function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }
@@ -189,5 +175,5 @@ function phonePress(e) 		{ camera.mousePress(null, e.touches[0].clientX, e.touch
 function phoneRelease(e) 	{ camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY); }
 function phoneMove(e) 		{ camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY); }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

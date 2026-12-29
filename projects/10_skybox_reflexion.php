@@ -10,7 +10,6 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
@@ -19,9 +18,9 @@
 <script id="_10_skybox_v" type="shader"><?php require "shader/10_skybox.vert";?></script>
 <script id="_10_skybox_f" type="shader"><?php require "shader/10_skybox.frag";?></script>
 
-<script>
-<?php require $LUN_PATH . "variables.js";?>
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 
+<script>
 var camera = new Camera();
 var shader_car = new Shader();
 var car = new Obj();
@@ -36,9 +35,7 @@ var camera_rot = true;
 
 var gui = new Gui("Skybox & Reflexion");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-gui.button("Reload shaders", "loadShaders();");
-gui.space();
+gui.presetFPS();
 gui.checkbox("Camera rotation", camera_rot, "camera_rot");
 gui.space();
 gui.section("Directional light");
@@ -49,7 +46,7 @@ gui.slider("Z", lightPos[2], "lightPos[2]", -100, 100, 0.1);
 gui.space();
 gui.section("Material");
 gui.slider("Reflexion", reflexion, "reflexion", 0, 1, 0.001);
-<?php require $LUN_PATH . "camera_gui.js";?>
+gui.presetCamera(camera);
 gui.end();
 
 // --- ALL THAT IS INCLUDED IN LOADING BAR ---
@@ -63,17 +60,20 @@ texture_skybox.load(2048, [
 	"./resources/skybox/nz.jpg"
 ]);
 
-function loadShaders() {
+function loadShaders()
+{
 	shader_car.load("10_car");
 	shader_skybox.load("10_skybox");
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
 	camera.set3rdPersonMode();	
 	camera.setYGyroMode();
 	camera.rotate(PI * 1.3, PI * 0.05);
+	camera.moveTo(0, 0, 0);
 	camera.moveInstantly();
 
 	car.load();
@@ -91,17 +91,18 @@ function init() {
 	gl.depthFunc(gl.LEQUAL);
 }
 
-function draw() {
-	resize();
-	gl.viewport(0, 0, view_width, view_height);
-	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	if (camera_rot)
-	{
-		camera.rotate(0.001, 0);
-	}
-	camera.update(frame_time);
+function draw()
+{
+	lun.update();
+	camera.aspect = lun.width / lun.height;
+	if (camera_rot) { camera.rotate(0.001, 0); }
+	camera.update(lun.frame_time);
 	var view = camera.view_matrix;
 	var proj = camera.proj_matrix;
+	var position = camera.position;
+
+	gl.viewport(0, 0, lun.width, lun.height);
+	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
 	gl.disable(gl.BLEND);
 	shader_skybox.bind();
@@ -137,14 +138,17 @@ function draw() {
 	texture_skybox.linkAndBind(shader_car, "uCubemap", 0);
 
 	// custom drawing of .obj, non transparent firstly and transparent secondly
-	for(var transparent = 0; transparent < 2; transparent++)
+	for (var transparent = 0; transparent < 2; transparent++)
 	{
-		for(var i = 0; i < car.renderer_list.length; i++) {
+		for (var i = 0; i < car.renderer_list.length; i++)
+		{
 			var material = car.mesh_list[i].material;
-			for(var j = 0; j < car.location_list.length; j++) {				
+			for (var j = 0; j < car.location_list.length; j++)
+			{				
 				var type = car.material_type_list[j];
 				var value;
-				switch(type) {
+				switch (type)
+				{
 					case Mtl.AMBIENT: value = material.ambient; break;
 					case Mtl.DIFFUSE: value = material.diffuse; break;
 					case Mtl.SPECULAR: value = material.specular; break;
@@ -152,41 +156,25 @@ function draw() {
 					case Mtl.OPACITY: value = material.opacity; break;
 					default: value = null;
 				}
-				if(type >= 4) {
+				if (type >= 4)
+				{
 					gl.uniform1f(car.location_list[j], value);
 				}
-				else {
+				else
+				{
 					gl.uniform3fv(car.location_list[j], new Float32Array(value));
 				}				
 			}		
-			if((transparent == 0 && material.opacity == 1.0) || (transparent == 1 && material.opacity < 1.0)) {
+			if ((transparent == 0 && material.opacity == 1.0) || (transparent == 1 && material.opacity < 1.0))
+			{
 				car.renderer_list[i].draw();
 			}
 		}
 	}
 	//car.draw();
 	
-	updateFps();
 	gui.update();
 	requestAnimationFrame(draw);		
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width ||  viewport.height !== view_height) {
-		viewport.width = view_width;
-		viewport.height = view_height;
-	}
-	camera.aspect = view_width / view_height;
-}
-
-function updateFps() {
-	var new_timestamp = Date.now();
-	frame_time = (new_timestamp - timestamp) / 1000.0;
-	if (frame_time > 1) { frame_time = 1; }
-	fps = parseInt(1.0 / frame_time);
-	timestamp = new_timestamp;
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }
@@ -200,5 +188,5 @@ function phonePress(e) 		{ camera.mousePress(null, e.touches[0].clientX, e.touch
 function phoneRelease(e) 	{ camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY); }
 function phoneMove(e) 		{ camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY); }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

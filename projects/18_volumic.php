@@ -10,7 +10,6 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
@@ -21,8 +20,9 @@
 <script id="_18_noise_v" type="shader"><?php require "shader/18_noise.vert";?></script>
 <script id="_18_noise_f" type="shader"><?php require "shader/18_noise.frag";?></script>
 
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
+
 <script>
-<?php require $LUN_PATH . "variables.js";?>
 //gl.getExtension("EXT_color_buffer_float");
 
 var camera = new Camera();
@@ -52,9 +52,7 @@ var multiplier = 0.6;
 
 var gui = new Gui("Volumic");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-gui.button("Reload shaders", "loadShaders();");
-gui.space();
+gui.presetFPS();
 gui.section("Cloud")
 gui.checkbox("Animation", is_cloud_animated, "is_cloud_animated");
 gui.slider("Speed", cloud_speed, "cloud_speed", -0.01, 0.01, 0.0001);
@@ -72,27 +70,30 @@ gui.slider("Opacity", opacity, "opacity", 0, 1, 0.001);
 gui.texture(fbuffer_close.texture, 128);
 gui.texture(fbuffer_far.texture, 128);
 gui.texture(fbuffer_noise.texture, 128);
-<?php require $LUN_PATH . "camera_gui.js";?>
+gui.presetCamera(camera);
 gui.end();
 
-function loadShaders() {
+function loadShaders()
+{
 	shader_cube.load("18_cube");
 	shader_cloud.load("18_cloud");
 	shader_noise.load("18_noise");
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
 	camera.set3rdPersonMode();
-	//camera.gyro_y = -PI*0.25;
-	camera.moveInstantly(0, 0, 0);
+	camera.setFreeGyroMode();
+	camera.moveTo(0, 0, 0);
 	camera.setDistance(0.9);
-
+	camera.moveInstantly();
+	camera.distance_max = 1.5;
 
 	renderer.initFromMesh(Mesh.Cube(1), Renderer.POSITION);
-	fbuffer_close.init(view_width, view_height);
-	fbuffer_far.init(view_width, view_height);
+	fbuffer_close.init(lun.width, lun.height);
+	fbuffer_far.init(lun.width, lun.height);
 	fbuffer_noise.init(256, 256);
 
     gl.clearColor(0.1, 0.1, 0.1, 1);
@@ -101,17 +102,28 @@ function init() {
 }
 
 function draw() {
-	resize();
-	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	camera.update(view, proj, position);
+	lun.update();
+	camera.aspect = lun.width / lun.height;
+	camera.update(lun.frame_time);
+	var view = camera.view_matrix;
+	var proj = camera.proj_matrix;
+	var position = camera.position;
 
-	if(is_animated) {
+	fbuffer_close.resize(lun.width, lun.height);
+	fbuffer_far.resize(lun.width, lun.height);
+
+	gl.viewport(0, 0, lun.width, lun.height);
+	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+	if (is_animated)
+	{
 		rotation = v3.add(rotation, [0.2, 0.5, 0.3]);
-		if(rotation[0] > 180) { rotation[0] -= 360; }
-		if(rotation[1] > 180) { rotation[1] -= 360; }
-		if(rotation[2] > 180) { rotation[2] -= 360; }
+		if (rotation[0] > 180) { rotation[0] -= 360; }
+		if (rotation[1] > 180) { rotation[1] -= 360; }
+		if (rotation[2] > 180) { rotation[2] -= 360; }
 	}
-	else {
+	else
+	{
 		rotation = v3.multiply(rotation, [0.9, 0.9, 0.9]);
 	}
 	var model = m4.multiplyAll([
@@ -120,7 +132,8 @@ function draw() {
 		m4.yRotation(rotation[2] * DEG_TO_RAD)
 	]);
 
-	if(is_cloud_animated) {
+	if (is_cloud_animated)
+	{
 		cloud_time -= cloud_speed;
 	}
 
@@ -137,7 +150,7 @@ function draw() {
 
 	gl.disable(gl.BLEND);
 	gl.enable(gl.CULL_FACE);
-	gl.viewport(0, 0, view_width, view_height);
+	gl.viewport(0, 0, lun.width, lun.height);
 	shader_cube.bind();
 	//var model = m4.identity();
 	gl.uniformMatrix4fv(shader_cube.loc("u_model"), false, model);
@@ -169,8 +182,8 @@ function draw() {
 	gl.uniform1f(shader_cloud.loc("u_step"), cloud_step);
 	gl.uniform3fv(shader_cloud.loc("u_cloudColor"), cloudColor);
 	gl.uniform1f(shader_cloud.loc("u_opacity"), opacity);
-	gl.uniform1f(shader_cloud.loc("u_width"), view_width);
-	gl.uniform1f(shader_cloud.loc("u_height"), view_height);
+	gl.uniform1f(shader_cloud.loc("u_width"), lun.width);
+	gl.uniform1f(shader_cloud.loc("u_height"), lun.height);
 	gl.uniform1i(shader_cloud.loc("u_show_coordinate"), is_show_coordinate);
 	model_inverse = m4.inverse(model);
 	gl.uniformMatrix4fv(shader_cloud.loc("u_modelViewInv"), false, m4.multiply(model_inverse, m4.inverse(view)));
@@ -179,31 +192,9 @@ function draw() {
 	fbuffer_noise.texture.linkAndBind(shader_cloud, "u_tex", 2);
 	gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-	updateFps();
 	gui.update();
-	gui.textureManager.update(view_width, view_height);
+	gui.textureManager.update(lun.width, lun.height);
 	requestAnimationFrame(draw);
-}
-
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width || viewport.height !== view_height) {
-		fbuffer_close.resize(view_width, view_height);
-		fbuffer_far.resize(view_width, view_height);
-		viewport.width = view_width;
-		viewport.height = view_height;
-	}
-	camera.aspect = view_width / view_height;
-}
-
-function updateFps() {
-	fps_delay = (fps_delay + 1) % 20;
-	if(fps_delay == 0) {
-		var new_timestamp = Date.now();
-		fps = parseInt(20000.0 / (new_timestamp - timestamp));
-		timestamp = new_timestamp;
-	}
 }
 
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }
@@ -217,5 +208,5 @@ function phonePress(e) 		{ camera.mousePress(null, e.touches[0].clientX, e.touch
 function phoneRelease(e) 	{ camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY); }
 function phoneMove(e) 		{ camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY); }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>

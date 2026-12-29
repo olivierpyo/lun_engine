@@ -10,7 +10,6 @@
 		<link rel="icon" type="image/x-icon" href="favicon.png">
 		<link rel="stylesheet" href="<?php echo $LUN_PATH; ?>lun.css">
 	</head>
-	<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 	<?php require $LUN_PATH . "body.php";?>
 </html>
 
@@ -21,9 +20,9 @@
 <script id="_19_sky_v" type="shader"><?php require "shader/19_sky.vert";?></script>
 <script id="_19_sky_f" type="shader"><?php require "shader/19_sky.frag";?></script>
 
-<script>
-<?php require $LUN_PATH . "variables.js";?>
+<script src="<?php echo $LUN_PATH; ?>lun.js"></script>
 
+<script>
 var camera = new Camera();
 
 // Terrain
@@ -66,15 +65,13 @@ const REFLEXION_W = 1024, REFLEXION_H = 1024;
 
 var gui = new Gui("Water");
 gui.begin();
-gui.value("FPS : ", fps, "fps");
-gui.button("Reload shaders", "loadShaders();");
-gui.space();
+gui.presetFPS();
 gui.section("Water");
 gui.slider("Water level", waterLevel, "waterLevel", -0.1, 0.1, 0.001);
 gui.slider("Wave distorsion", wave_distorsion, "wave_distorsion", 0, 1, 0.001);
 gui.slider("Wave size", wave_size, "wave_size", 0.1, 2, 0.001);
 //gui.texture(fbuffer.texture, 256);
-<?php require $LUN_PATH . "camera_gui.js";?>
+gui.presetCamera(camera);
 gui.end();
 
 // --- ALL THAT IS INCLUDED IN LOADING BAR ---
@@ -89,23 +86,24 @@ texture_sky.load(512, [
 	"./resources/skybox/back.jpg"
 ]);
 
-function loadShaders() {
+function loadShaders()
+{
 	shader_terrain.load("19_terrain");
 	shader_water.load("19_water");
 	shader_sky.load("19_sky");
 }
 
-function init() {
+function init()
+{
 	loadShaders();
 
-	camera.set3rdPersonMode();	
-	//camera.gyro_x = 0;
-	//camera.gyro_y = -PI*0.05;
-	camera.distance = 0.5;
-	camera.player = [6, 0.5, 2];
+	camera.set3rdPersonMode();
+	camera.setYGyroMode();
+	camera.rotate(0, -PI*0.05);
+	camera.setDistance(1.2);
+	camera.moveTo(6, 0.7, 2);
 	camera.moveInstantly();
 	
-
 	renderer_terrain.initFromMesh(Mesh.Grid(resolution, resolution, scale, true), Renderer.POSITION, Renderer.TEXCOORD);
 	renderer_water.initFromMesh(Mesh.Plane(scale, true), Renderer.POSITION, Renderer.TEXCOORD);
 	renderer_sky.initFromMesh(Mesh.Cube(), Renderer.POSITION);
@@ -119,11 +117,11 @@ function init() {
 	gui.textureManager.init();
 }
 
-function draw() {
-	resize();
-	//gl.viewport(0, 0, view_width, view_height);
-	//gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-	camera.update(frame_time);
+function draw()
+{
+	lun.update();
+	camera.aspect = lun.width / lun.height;
+	camera.update(lun.frame_time);
 	var view = camera.view_matrix;
 	var proj = camera.proj_matrix;
 	var position = camera.position;
@@ -147,7 +145,7 @@ function draw() {
 	drawTerrain(proj_reflection_view, 1);
 	fbuffer.unbind();
 
-	gl.viewport(0, 0, view_width, view_height);
+	gl.viewport(0, 0, lun.width, lun.height);
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 	gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     
@@ -155,13 +153,13 @@ function draw() {
 	drawTerrain(proj_view, 0);
 	drawWater(proj_view, position);
 
-	updateFps();
 	gui.update();
-	gui.textureManager.update(view_width, view_height);
+	gui.textureManager.update(lun.width, lun.height);
 	requestAnimationFrame(draw);
 }
 
-function drawEnvmap(proj, view) {
+function drawEnvmap(proj, view)
+{
 	gl.disable(gl.DEPTH_TEST);
 	gl.disable(gl.CULL_FACE);
 	gl.disable(gl.BLEND);
@@ -172,7 +170,8 @@ function drawEnvmap(proj, view) {
 	renderer_sky.drawElements();
 }
 
-function drawTerrain(proj_view, clipPlane) {
+function drawTerrain(proj_view, clipPlane)
+{
 	gl.enable(gl.DEPTH_TEST);
 	gl.disable(gl.CULL_FACE);
 	gl.disable(gl.BLEND);
@@ -195,7 +194,8 @@ function drawTerrain(proj_view, clipPlane) {
 	renderer_terrain.drawElements();
 }
 
-function drawWater(proj_view, position) {
+function drawWater(proj_view, position)
+{
 	gl.enable(gl.DEPTH_TEST);
 	gl.disable(gl.CULL_FACE);
 	gl.enable(gl.BLEND);
@@ -211,24 +211,6 @@ function drawWater(proj_view, position) {
 	renderer_water.drawElements();
 }
 
-function resize() {
-	view_width = viewport.clientWidth;
-	view_height = viewport.clientHeight;
-	if(viewport.width !== view_width || viewport.height !== view_height) {
-		viewport.width = view_width;
-		viewport.height = view_height;
-	}
-	camera.aspect = view_width / view_height;
-}
-
-function updateFps() {
-	var new_timestamp = Date.now();
-	frame_time = (new_timestamp - timestamp) / 1000.0;
-	if (frame_time > 1) { frame_time = 1; }
-	fps = parseInt(1.0 / frame_time);
-	timestamp = new_timestamp;
-}
-
 function mousePress(e) 		{ camera.mousePress(e.button, e.clientX, e.clientY); }
 function mouseRelease(e) 	{ camera.mouseRelease(e.button, e.clientX, e.clientY); }
 function mouseMove(e) 		{ camera.mouseMove(e.clientX, e.clientY); }
@@ -240,5 +222,5 @@ function phonePress(e) 		{ camera.mousePress(null, e.touches[0].clientX, e.touch
 function phoneRelease(e) 	{ camera.mouseRelease(null, e.touches[0].clientX, e.touches[0].clientY); }
 function phoneMove(e) 		{ camera.mouseMove(e.touches[0].clientX, e.touches[0].clientY); }
 
-<?php require $LUN_PATH . "start.js";?>
+lun.start();
 </script>
